@@ -797,3 +797,33 @@ Row #{0} ({1}): set a warehouse.,Linha #{0} ({1}): indique um armazém.
 Items updated after submit: {0},Artigos alterados após submissão: {0}
 "Row #{0}: only the cost of {1} changed, so the new cost was posted without moving its serial nos. Later movements are re-costed by the stock repost.","Linha #{0}: só o custo de {1} mudou, por isso o novo custo foi lançado sem movimentar os números de série. Os movimentos posteriores são recalculados pela reavaliação de stock."
 Includes its sub-groups,Inclui os subgrupos
+Manual Discounts and Price Changes,Descontos Manuais e Alterações de Preço
+POS / Not POS,POS / Não POS
+Min Discount %,Desconto Mínimo %
+Summary By,Resumo Por
+No summary (every line),Sem resumo (todas as linhas)
+Include Pricing Rule Discounts,Incluir Descontos de Regras de Preço
+Include Returns,Incluir Devoluções
+List price changes,Alterações do preço de tabela
+Price above list,Preço acima da tabela
+Invoice discounts,Descontos na fatura
+List price lowered,Preço de tabela baixado
+List price raised,Preço de tabela subido
+Pricing Rule discount,Desconto de Regra de Preço
+Rate above list price,Preço acima da tabela
+Rate typed without list price,Preço digitado sem preço de tabela
+Invoice discount,Desconto na fatura
+Whole invoice ({0}),Fatura inteira ({0})
+Price List Price,Preço da Tabela
+Line List Price,Preço de Tabela na Linha
+Rate Sold,Preço Vendido
+Discount Value,Valor do Desconto
+List Price Change,Alteração do Preço de Tabela
+Reduction,Redução
+Total Reduction,Redução Total
+Avg Discount %,Desconto Médio %
+Max Discount %,Desconto Máximo %
+Channel,Canal
+Not POS,Não POS
+Users,Utilizadores
+From Date must be before To Date,A Data Inicial deve ser anterior à Data Final
