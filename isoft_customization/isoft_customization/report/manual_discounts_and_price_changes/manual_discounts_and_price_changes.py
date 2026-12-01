@@ -40,7 +40,7 @@ def execute(filters=None):
 	filters = frappe._dict(filters or {})
 	validate(filters)
 	rows = get_rows(filters)
-	return get_columns(), rows, None, get_chart(rows), get_summary(rows)
+	return get_columns(), rows, None, None, get_summary(rows)
 
 
 def validate(filters):
@@ -383,7 +383,7 @@ def chunks(seq, size):
 		yield seq[i:i + size]
 
 
-# ---------------------------------------------------------------- columns, chart, summary
+# ---------------------------------------------------------------- columns and summary
 
 
 def get_columns():
@@ -405,20 +405,6 @@ def get_columns():
 		{"label": _("User"), "fieldname": "owner", "fieldtype": "Link", "options": "User", "width": 190},
 		{"label": _("Currency"), "fieldname": "currency", "fieldtype": "Link", "options": "Currency", "hidden": 1},
 	]
-
-
-def get_chart(rows):
-	by_user = defaultdict(float)
-	for r in rows:
-		by_user[r.owner] += -flt(r.difference_amount)
-	top = sorted(by_user.items(), key=lambda kv: -kv[1])[:10]
-	if not top:
-		return None
-	return {
-		"data": {"labels": [u.split("@")[0] for u, _v in top],
-			"datasets": [{"name": _("Below defined"), "values": [flt(v, 2) for _u, v in top]}]},
-		"type": "bar", "fieldtype": "Currency", "colors": ["#e2711d"],
-	}
 
 
 def get_summary(rows):
