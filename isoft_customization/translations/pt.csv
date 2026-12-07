@@ -825,3 +825,23 @@ Total Difference,Diferença Total
 Below defined,Abaixo do definido
 Discount on the whole invoice ({0}),Desconto na fatura inteira ({0})
 From Date must be before To Date,A Data Inicial deve ser anterior à Data Final
+Items Not Reconciled,Artigos Não Reconciliados
+Item and Warehouse,Artigo e Armazém
+Items With Stock,Artigos com Stock
+All Stock Items,Todos os Artigos de Stock
+Based On,Baseado Em
+Show,Mostrar
+Never,Nunca
+Warehouses with Stock,Armazéns com Stock
+Qty on To Date,Qtd. na Data Final
+Last Reconciliation Date,Data da Última Reconciliação
+Last Reconciliation,Última Reconciliação
+Days Since Last Reconciliation,Dias Desde a Última Reconciliação
+Item / Warehouse pairs,Pares Artigo / Armazém
+{0} in scope,{0} no âmbito
+Reconciled in period,Reconciliados no período
+Not reconciled,Não reconciliados
+Coverage,Cobertura
+Stock value not reconciled,Valor de stock não reconciliado
+Warehouse {0} does not belong to company {1},O armazém {0} não pertence à empresa {1}
+{0} is mandatory,{0} é obrigatório
