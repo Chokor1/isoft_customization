@@ -6,8 +6,9 @@ the system defined for it, so every discount or price typed by hand stands out.
 Per line, three pairs of figures (company currency):
 
 * Defined -- the price list price of the item when the invoice was made, and the
-  discount of the Pricing Rule applied to the line (0% when none; a multi-buy line
-  counts its multi-buy discount). The price list price is rebuilt from the Item
+  discount of the Pricing Rule that applies to the line (0% when none; a multi-buy line
+  counts its multi-buy discount). A line that does not record its rule (POS Awesome
+  never does) is checked with ERPNext's pricing rule engine. The price list price is rebuilt from the Item
   Price change history (Version), so a price list updated after the invoice does
   not show as a change.
 * Invoiced -- the list price on the line and the discount actually given. Users can
@@ -66,7 +67,14 @@ def get_rows(filters):
 
 	rows = []
 	for ln in lines:
-		row = line_row(ln, catalogue.price(ln), rules.discount(ln), barcodes, precision)
+		price = catalogue.price(ln)
+		row = line_row(ln, price, rules.discount(ln), barcodes, precision)
+		if row and not rules.names(ln):
+			# POS Awesome (and some desk flows) apply a rule's discount without recording
+			# the rule on the line: ask ERPNext which rule applies, then judge again
+			found = rules.lookup(ln)
+			if found:
+				row = line_row(ln, price, rules.discount(ln, found), barcodes, precision)
 		if row:
 			rows.append(row)
 	if not filters.get("item_code"):
@@ -114,7 +122,8 @@ def get_lines(filters):
 	return frappe.db.sql(f"""
 		select
 			si.name invoice, si.posting_date, si.creation, si.owner, si.is_pos, si.pos_profile, {branch} branch,
-			si.customer, si.selling_price_list price_list, si.conversion_rate, si.plc_conversion_rate,
+			si.customer, si.company, si.currency, si.price_list_currency, si.selling_price_list price_list,
+			si.conversion_rate, si.plc_conversion_rate, sii.warehouse, sii.stock_qty,
 			sii.idx, sii.item_code, sii.item_name, sii.barcode, sii.qty, sii.uom, sii.stock_uom,
 			sii.conversion_factor, sii.price_list_rate, sii.rate, sii.pricing_rules, {multibuy}
 		from `tabSales Invoice` si
@@ -218,18 +227,31 @@ def invoice_row(inv, precision):
 
 
 class RuleDiscounts:
-	"""The discount a line's applied Pricing Rules define: a percentage, an amount per
-	unit, or a fixed rate. Product (free item) rules define no price discount."""
+	"""The discount a line's Pricing Rules define: a percentage, an amount per unit, or a
+	fixed rate. Product (free item) rules define no price discount.
+
+	The rules are the ones recorded on the line. A line that records none -- POS Awesome
+	applies the rule's discount without recording it -- is given to ERPNext's own pricing
+	rule engine with its item, customer, quantity, price list and date, so the rule that
+	applies is chosen exactly as ERPNext chooses it (priorities, item group / brand /
+	variant matching, customer conditions, quantities, validity dates). Rules are judged
+	as they are now: one disabled or edited since the invoice is judged by its current
+	settings."""
 
 	def __init__(self, lines):
 		from erpnext.accounts.doctype.pricing_rule.utils import get_applied_pricing_rules
 		self.applied = get_applied_pricing_rules
+		self.rules = {}
+		self.found = {}
 		names = set()
 		for ln in lines:
 			names.update(self.names(ln))
-		self.rules = {}
+		self.load(names)
+
+	def load(self, names):
+		names = [n for n in names if n not in self.rules]
 		if names:
-			for r in frappe.get_all("Pricing Rule", filters={"name": ("in", list(names))},
+			for r in frappe.get_all("Pricing Rule", filters={"name": ("in", names)},
 					fields=["name", "price_or_product_discount", "rate_or_discount", "rate",
 						"discount_percentage", "discount_amount"]):
 				self.rules[r.name] = r
@@ -240,9 +262,38 @@ class RuleDiscounts:
 		except ValueError:
 			return []
 
-	def discount(self, ln):
+	def lookup(self, ln):
+		"""Names of the Pricing Rules ERPNext applies to this line, [] when none."""
+		from erpnext.accounts.doctype.pricing_rule.pricing_rule import get_pricing_rule_for_item
+
+		key = (ln.item_code, ln.customer, ln.price_list, str(ln.posting_date), flt(ln.qty), ln.uom,
+			ln.company, ln.warehouse)
+		if key in self.found:
+			return self.found[key]
+		args = frappe._dict(
+			doctype="Sales Invoice", parenttype="Sales Invoice", transaction_type="selling",
+			company=ln.company, transaction_date=ln.posting_date, posting_date=ln.posting_date,
+			customer=ln.customer, price_list=ln.price_list, currency=ln.currency,
+			price_list_currency=ln.price_list_currency, conversion_rate=ln.conversion_rate,
+			plc_conversion_rate=ln.plc_conversion_rate, item_code=ln.item_code, qty=flt(ln.qty),
+			stock_qty=flt(ln.stock_qty) or flt(ln.qty), uom=ln.uom, stock_uom=ln.stock_uom,
+			conversion_factor=flt(ln.conversion_factor) or 1, warehouse=ln.warehouse,
+			price_list_rate=flt(ln.price_list_rate),
+		)
+		names = []
+		try:
+			details = get_pricing_rule_for_item(args, flt(ln.price_list_rate)) or {}
+			names = [n for n in self.applied(details.get("pricing_rules") or "") if n]
+		except Exception:
+			# e.g. two rules of the same priority (ERPNext refuses to choose): leave the line as it is
+			frappe.clear_last_message()
+		self.load(names)
+		self.found[key] = names
+		return names
+
+	def discount(self, ln, names=None):
 		out = {"pct": 0.0, "amount": 0.0, "rate": 0.0}
-		for name in self.names(ln):
+		for name in (names if names is not None else self.names(ln)):
 			r = self.rules.get(name)
 			if not r or r.price_or_product_discount == "Product":
 				continue
