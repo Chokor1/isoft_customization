@@ -122,7 +122,7 @@ def get_lines(filters):
 	return frappe.db.sql(f"""
 		select
 			si.name invoice, si.posting_date, si.creation, si.owner, si.is_pos, si.pos_profile, {branch} branch,
-			si.customer, si.company, si.currency, si.price_list_currency, si.selling_price_list price_list,
+			si.customer, si.customer_name, si.company, si.currency, si.price_list_currency, si.selling_price_list price_list,
 			si.conversion_rate, si.plc_conversion_rate, sii.warehouse, sii.stock_qty,
 			sii.idx, sii.item_code, sii.item_name, sii.barcode, sii.qty, sii.uom, sii.stock_uom,
 			sii.conversion_factor, sii.price_list_rate, sii.rate, sii.pricing_rules, {multibuy}
@@ -138,6 +138,7 @@ def get_invoice_discounts(filters):
 	branch = "si.branch" if frappe.get_meta("Sales Invoice").has_field("branch") else "null"
 	return frappe.db.sql(f"""
 		select si.name invoice, si.posting_date, si.creation, si.owner, si.pos_profile, {branch} branch,
+			si.customer, si.customer_name,
 			si.additional_discount_percentage, si.base_discount_amount, si.apply_discount_on,
 			si.base_net_total, si.base_grand_total
 		from `tabSales Invoice` si
@@ -206,7 +207,7 @@ def line_row(ln, catalogue_price, rule, barcodes, precision):
 		invoiced_discount=flt(inv_pct, 2), invoiced_rate=flt(inv_price * conv, precision),
 		difference_discount=flt(inv_pct - def_pct, 2),
 		difference_amount=flt((rate - def_net) * qty * conv, precision),
-		owner=ln.owner,
+		owner=ln.owner, customer=ln.customer, customer_name=ln.customer_name,
 	)
 
 
@@ -222,7 +223,7 @@ def invoice_row(inv, precision):
 		defined_discount=0, defined_rate=flt(base, precision),
 		invoiced_discount=flt(pct, 2), invoiced_rate=flt(base, precision),
 		difference_discount=flt(pct, 2), difference_amount=flt(-discount, precision),
-		owner=inv.owner,
+		owner=inv.owner, customer=inv.customer, customer_name=inv.customer_name,
 	)
 
 
@@ -454,6 +455,8 @@ def get_columns():
 		dict(pct, label=_("Difference Discount %"), fieldname="difference_discount", width=110),
 		dict(cur, label=_("Difference Amount"), fieldname="difference_amount", width=130),
 		{"label": _("User"), "fieldname": "owner", "fieldtype": "Link", "options": "User", "width": 190},
+		{"label": _("Customer"), "fieldname": "customer", "fieldtype": "Link", "options": "Customer", "width": 130},
+		{"label": _("Customer Name"), "fieldname": "customer_name", "fieldtype": "Data", "width": 180},
 		{"label": _("Currency"), "fieldname": "currency", "fieldtype": "Link", "options": "Currency", "hidden": 1},
 	]
 
@@ -520,7 +523,7 @@ def build_excel(filters, rows):
 			ws.cell(row=4, column=col).border = box
 
 	headers = [_("Invoice Date"), _("Invoice number"), _("Article"), _("Barcode"), _("Description"), _("Quantity"),
-		_("Discount %"), _("Price Rate"), _("Discount %"), _("Price Rate"), _("Discount %"), _("Amount"), _("User")]
+		_("Discount %"), _("Price Rate"), _("Discount %"), _("Price Rate"), _("Discount %"), _("Amount"), _("User"), _("Customer")]
 	for col, label in enumerate(headers, 1):
 		cell = ws.cell(row=5, column=col, value=label)
 		cell.font = bold
@@ -528,7 +531,7 @@ def build_excel(filters, rows):
 
 	fields = ["posting_date", "invoice", "item_code", "barcode", "item_name", "qty",
 		"defined_discount", "defined_rate", "invoiced_discount", "invoiced_rate",
-		"difference_discount", "difference_amount", "owner"]
+		"difference_discount", "difference_amount", "owner", "customer_name"]
 	r = 6
 	for row in rows:
 		for col, field in enumerate(fields, 1):
@@ -552,7 +555,7 @@ def build_excel(filters, rows):
 		total.font = bold
 		total.number_format = money
 
-	for col, width in enumerate((13, 22, 14, 16, 40, 10, 11, 14, 11, 14, 11, 14, 28), 1):
+	for col, width in enumerate((13, 22, 14, 16, 40, 10, 11, 14, 11, 14, 11, 14, 28, 30), 1):
 		ws.column_dimensions[get_column_letter(col)].width = width
 	ws.freeze_panes = "A6"
 
