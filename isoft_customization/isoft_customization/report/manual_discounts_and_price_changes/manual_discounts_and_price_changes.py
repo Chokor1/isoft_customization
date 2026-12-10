@@ -63,6 +63,7 @@ def get_rows(filters):
 		lines = [ln for ln in lines if branches.get(ln.invoice) == filters.branch]
 	catalogue = CataloguePrices(lines)
 	rules = RuleDiscounts(lines)
+	matcher = RuleMatcher(lines)
 	barcodes = item_barcodes(lines)
 
 	rows = []
@@ -72,7 +73,8 @@ def get_rows(filters):
 		if row and not rules.names(ln):
 			# POS Awesome (and some desk flows) apply a rule's discount without recording
 			# the rule on the line: ask ERPNext which rule applies, then judge again
-			found = rules.lookup(ln)
+			found = matcher.match(ln)
+			rules.load(found)
 			if found:
 				row = line_row(ln, price, rules.discount(ln, found), barcodes, precision)
 		if row:
@@ -125,7 +127,7 @@ def get_lines(filters):
 			si.customer, si.customer_name, si.company, si.currency, si.price_list_currency, si.selling_price_list price_list,
 			si.conversion_rate, si.plc_conversion_rate, sii.warehouse, sii.stock_qty,
 			sii.idx, sii.item_code, sii.item_name, sii.barcode, sii.qty, sii.uom, sii.stock_uom,
-			sii.conversion_factor, sii.price_list_rate, sii.rate, sii.pricing_rules, {multibuy}
+			sii.conversion_factor, sii.price_list_rate, sii.rate, sii.discount_percentage, sii.pricing_rules, {multibuy}
 		from `tabSales Invoice` si
 		join `tabSales Invoice Item` sii on sii.parent = si.name and sii.parenttype = 'Sales Invoice'
 		where {" and ".join(cond)}
@@ -231,19 +233,13 @@ class RuleDiscounts:
 	"""The discount a line's Pricing Rules define: a percentage, an amount per unit, or a
 	fixed rate. Product (free item) rules define no price discount.
 
-	The rules are the ones recorded on the line. A line that records none -- POS Awesome
-	applies the rule's discount without recording it -- is given to ERPNext's own pricing
-	rule engine with its item, customer, quantity, price list and date, so the rule that
-	applies is chosen exactly as ERPNext chooses it (priorities, item group / brand /
-	variant matching, customer conditions, quantities, validity dates). Rules are judged
-	as they are now: one disabled or edited since the invoice is judged by its current
-	settings."""
+	The rules are the ones recorded on the line; RuleMatcher finds them for a line that
+	records none."""
 
 	def __init__(self, lines):
 		from erpnext.accounts.doctype.pricing_rule.utils import get_applied_pricing_rules
 		self.applied = get_applied_pricing_rules
 		self.rules = {}
-		self.found = {}
 		names = set()
 		for ln in lines:
 			names.update(self.names(ln))
@@ -263,35 +259,6 @@ class RuleDiscounts:
 		except ValueError:
 			return []
 
-	def lookup(self, ln):
-		"""Names of the Pricing Rules ERPNext applies to this line, [] when none."""
-		from erpnext.accounts.doctype.pricing_rule.pricing_rule import get_pricing_rule_for_item
-
-		key = (ln.item_code, ln.customer, ln.price_list, str(ln.posting_date), flt(ln.qty), ln.uom,
-			ln.company, ln.warehouse)
-		if key in self.found:
-			return self.found[key]
-		args = frappe._dict(
-			doctype="Sales Invoice", parenttype="Sales Invoice", transaction_type="selling",
-			company=ln.company, transaction_date=ln.posting_date, posting_date=ln.posting_date,
-			customer=ln.customer, price_list=ln.price_list, currency=ln.currency,
-			price_list_currency=ln.price_list_currency, conversion_rate=ln.conversion_rate,
-			plc_conversion_rate=ln.plc_conversion_rate, item_code=ln.item_code, qty=flt(ln.qty),
-			stock_qty=flt(ln.stock_qty) or flt(ln.qty), uom=ln.uom, stock_uom=ln.stock_uom,
-			conversion_factor=flt(ln.conversion_factor) or 1, warehouse=ln.warehouse,
-			price_list_rate=flt(ln.price_list_rate),
-		)
-		names = []
-		try:
-			details = get_pricing_rule_for_item(args, flt(ln.price_list_rate)) or {}
-			names = [n for n in self.applied(details.get("pricing_rules") or "") if n]
-		except Exception:
-			# e.g. two rules of the same priority (ERPNext refuses to choose): leave the line as it is
-			frappe.clear_last_message()
-		self.load(names)
-		self.found[key] = names
-		return names
-
 	def discount(self, ln, names=None):
 		out = {"pct": 0.0, "amount": 0.0, "rate": 0.0}
 		for name in (names if names is not None else self.names(ln)):
@@ -305,6 +272,202 @@ class RuleDiscounts:
 			elif r.rate_or_discount == "Discount Amount":
 				out["amount"] += flt(r.discount_amount)
 		return out
+
+
+class RuleMatcher:
+	"""The Pricing Rules ERPNext applies to a line, worked out in memory.
+
+	POS Awesome applies a rule's discount without recording the rule on the line. Asking
+	ERPNext line by line (get_pricing_rule_for_item) is exact but slow on big sites: for
+	every line it runs three searches and reloads the whole rule, item list included
+	(7,500 items on a Visuro rule). Here the active rules, their item / group / brand rows
+	for the items of the period, and the group trees are read once, and each line goes
+	through the same steps as ERPNext's utils.get_pricing_rules / filter_pricing_rules:
+
+	* search by item code (or the item's template), then by item group (the item's group
+	  or any parent), then by brand, stopping at the first step that finds a rule (the
+	  isoft "Item Group and Brand" kind counts in the item group step, when its brand
+	  matches too);
+	* keep rules for this company, customer, customer group / territory (or a parent),
+	  warehouse (or a parent), price list and posting date, with no supplier, campaign
+	  or sales partner;
+	* keep those whose min / max qty and amount fit, then the highest priority, then
+	  (several percentage rules) the one for this price list.
+
+	Where ERPNext would refuse to choose (two rules left), the one giving the line's own
+	discount is taken. Rules are judged as they are now: one disabled or edited since the
+	invoice is judged by its current settings. Rules that apply on other items, mixed
+	conditions and cumulative rules are matched on the line alone."""
+
+	ISOFT_KIND = "Item Group and Brand"
+
+	def __init__(self, lines):
+		self.cache = {}
+		self.rules = {r.name: r for r in frappe.db.sql(
+			"select * from `tabPricing Rule` where disable = 0 and selling = 1", as_dict=True)}
+		if not self.rules or not lines:
+			return
+		names = list(self.rules)
+		items = sorted({ln.item_code for ln in lines if ln.item_code})
+		self.items = {}
+		for chunk in chunks(items, 500):
+			for it in frappe.db.sql("""select name, item_group, brand, variant_of from `tabItem`
+					where name in %(items)s""", {"items": chunk}, as_dict=True):
+				self.items[it.name] = it
+		codes = sorted(set(items) | {it.variant_of for it in self.items.values() if it.variant_of})
+
+		self.by_code = defaultdict(list)
+		for chunk in chunks(codes, 500):
+			for row in frappe.db.sql("""select parent, item_code, uom from `tabPricing Rule Item Code`
+					where item_code in %(codes)s and parent in %(rules)s""",
+					{"codes": chunk, "rules": names}, as_dict=True):
+				self.by_code[row.item_code].append(row)
+		self.by_group = defaultdict(list)
+		for row in frappe.db.sql("""select parent, item_group, uom from `tabPricing Rule Item Group`
+				where parent in %(rules)s""", {"rules": names}, as_dict=True):
+			self.by_group[row.item_group].append(row)
+		self.by_brand = defaultdict(list)
+		self.rule_brands = defaultdict(set)
+		for row in frappe.db.sql("""select parent, brand from `tabPricing Rule Brand`
+				where parent in %(rules)s""", {"rules": names}, as_dict=True):
+			self.by_brand[row.brand].append(row)
+			self.rule_brands[row.parent].add(row.brand)
+
+		customers = sorted({ln.customer for ln in lines if ln.customer})
+		self.customers = {}
+		for chunk in chunks(customers, 500):
+			for c in frappe.db.sql("""select name, customer_group, territory from `tabCustomer`
+					where name in %(c)s""", {"c": chunk}, as_dict=True):
+				self.customers[c.name] = c
+		self.trees = {}
+
+	def ancestors(self, doctype, name):
+		"""name and every group above it (as ERPNext's _get_tree_conditions)."""
+		if not name:
+			return set()
+		tree = self.trees.get(doctype)
+		if tree is None:
+			tree = self.trees[doctype] = {r[0]: (r[1], r[2]) for r in frappe.db.sql(
+				"select name, lft, rgt from `tab{0}`".format(doctype))}
+		if name not in tree:
+			return {name}
+		lft, rgt = tree[name]
+		return {n for n, (l, r) in tree.items() if l <= lft and r >= rgt}
+
+	def match(self, ln):
+		"""Names of the Pricing Rules ERPNext applies to this line; [] when none."""
+		if not self.rules or ln.item_code not in getattr(self, "items", {}):
+			return []
+		key = (ln.item_code, ln.customer, ln.price_list, str(ln.posting_date), flt(ln.qty), ln.uom,
+			ln.company, ln.warehouse, ln.currency, flt(ln.price_list_rate), flt(ln.discount_percentage))
+		if key not in self.cache:
+			self.cache[key] = self._match(ln)
+		return self.cache[key]
+
+	def _match(self, ln):
+		item = self.items[ln.item_code]
+		customer = self.customers.get(ln.customer) or frappe._dict()
+		ctx = frappe._dict(
+			date=getdate(ln.posting_date), company=ln.company, customer=ln.customer, price_list=ln.price_list,
+			customer_groups=self.ancestors("Customer Group", customer.customer_group),
+			territories=self.ancestors("Territory", customer.territory),
+			warehouses=self.ancestors("Warehouse", ln.warehouse) if ln.warehouse else None,
+		)
+		found = []
+		# 1. item code (or its template); the uom must fit unless the row is the template's
+		rows = [r for r in self.by_code.get(ln.item_code, []) if not r.uom or r.uom == ln.uom]
+		if item.variant_of:
+			rows += self.by_code.get(item.variant_of, [])
+		found += self.candidates(rows, ctx)
+		# 2. item group (the item's group or a parent); the isoft kind needs its brand too
+		if not found or self.multiple(found):
+			rows = []
+			for group in self.ancestors("Item Group", item.item_group):
+				rows += [r for r in self.by_group.get(group, []) if not r.uom or r.uom == ln.uom]
+			rows = [r for r in rows if self.rules[r.parent].apply_on != self.ISOFT_KIND
+				or item.brand in self.rule_brands.get(r.parent, ())]
+			found += self.candidates(rows, ctx)
+		# 3. brand (not the isoft kind: it was judged with the item groups)
+		if (not found or self.multiple(found)) and item.brand:
+			rows = [r for r in self.by_brand.get(item.brand, [])
+				if self.rules[r.parent].apply_on != self.ISOFT_KIND]
+			found += self.candidates(rows, ctx)
+		if not found:
+			return []
+		if self.multiple(found):
+			return [r.name for r in self.fit_qty(found, ln)]
+		chosen = self.choose(found, ln)
+		return [chosen.name] if chosen else []
+
+	def candidates(self, rows, ctx):
+		out, seen = [], set()
+		for row in rows:
+			rule = self.rules.get(row.parent)
+			if not rule or rule.name in seen or not self.applies(rule, ctx):
+				continue
+			seen.add(rule.name)
+			out.append(frappe._dict(rule, uom=row.get("uom"), item_code=row.get("item_code")))
+		return out
+
+	def applies(self, rule, ctx):
+		if rule.coupon_code_based or rule.apply_rule_on_other:
+			return False
+		if (rule.company or "") not in ("", ctx.company):
+			return False
+		if (rule.customer or "") not in ("", ctx.customer):
+			return False
+		if rule.get("supplier") or rule.get("supplier_group") or rule.get("campaign") or rule.get("sales_partner"):
+			return False
+		if rule.customer_group and rule.customer_group not in ctx.customer_groups:
+			return False
+		if rule.territory and rule.territory not in ctx.territories:
+			return False
+		if rule.warehouse and ctx.warehouses is not None and rule.warehouse not in ctx.warehouses:
+			return False
+		if (rule.for_price_list or "") not in ("", ctx.price_list):
+			return False
+		if not (getdate(rule.valid_from or "2000-01-01") <= ctx.date <= getdate(rule.valid_upto or "2500-12-31")):
+			return False
+		return True
+
+	@staticmethod
+	def multiple(rules):
+		return any(r.apply_multiple_pricing_rules for r in rules)
+
+	def fit_qty(self, rules, ln):
+		qty = flt(ln.stock_qty) or flt(ln.qty) * flt(ln.conversion_factor or 1)
+		amount = flt(ln.price_list_rate) * flt(ln.qty)
+		out = []
+		for r in rules:
+			cf = 1.0
+			if r.uom and r.uom != ln.stock_uom:
+				cf = flt(ln.conversion_factor) if r.uom == ln.uom else 1.0
+			if qty < flt(r.min_qty) * cf or (flt(r.max_qty) and qty > flt(r.max_qty) * cf):
+				continue
+			if r.uom and r.uom == ln.uom:
+				cf = 1.0
+			if amount < flt(r.min_amt) * cf or (flt(r.max_amt) and amount > flt(r.max_amt) * cf):
+				continue
+			out.append(r)
+		return out
+
+	def choose(self, rules, ln):
+		rules = self.fit_qty(rules, ln)
+		if len(rules) > 1:
+			rules = [r for r in rules if r.currency == ln.currency] or rules
+		if rules:
+			top = max(cint(r.priority) for r in rules)
+			if top:
+				rules = [r for r in rules if cint(r.priority) == top]
+		if len(rules) > 1 and {r.rate_or_discount for r in rules} == {"Discount Percentage"}:
+			rules = [r for r in rules if r.for_price_list == ln.price_list] or rules
+		if len(rules) > 1:
+			# ERPNext would refuse to choose; take the rule that gives the line's own discount
+			same = [r for r in rules if r.rate_or_discount == "Discount Percentage"
+				and abs(flt(r.discount_percentage) - flt(ln.discount_percentage)) < 0.01]
+			rules = same or rules
+		rules.sort(key=lambda r: (cint(r.priority), r.name), reverse=True)   # as ERPNext: priority, then name, descending
+		return rules[0] if rules else None
 
 
 class CataloguePrices:
