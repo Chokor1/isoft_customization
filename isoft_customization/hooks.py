@@ -53,6 +53,10 @@ app_include_js = [
 override_whitelisted_methods = {
 	"erpnext.selling.page.point_of_sale.point_of_sale.search_for_serial_or_batch_or_barcode_number":
 		"isoft_customization.barcode_uom.search_for_serial_or_batch_or_barcode_number",
+	# The desk sends is_return as the string "false", which Python treats as true, so
+	# normal invoices got a stray return-account tax row (34542 / 34541). See the file.
+	"erpnext.stock.get_item_details.get_item_tax_map":
+		"isoft_customization.overrides.item_tax_map.get_item_tax_map",
 }
 
 app_include_css = [
