@@ -44,6 +44,28 @@ class InvoicePaymentNotification(Document):
 			return None
 		return frappe.db.get_value("User", account_manager, "email") or None
 
+	def _get_contact_cc_emails(self, customer):
+		"""Emails of the customer's other contacts, to copy on the notification.
+
+		"Billing Contacts" takes contacts ticked Is Billing Contact; "All Contacts" every
+		linked contact. Unsubscribed contacts are skipped. The To address is removed
+		later by _dedupe_emails, so the primary contact is never copied to itself.
+		"""
+		if not self.get("cc_customer_contacts") or not customer:
+			return []
+		only_billing = " and contact.is_billing_contact = 1" if self.cc_customer_contacts == "Billing Contacts" else ""
+		rows = frappe.db.sql(f"""
+			select email.email_id
+			from `tabContact Email` email
+			join `tabDynamic Link` link on link.parent = email.parent and link.parenttype = 'Contact'
+			join `tabContact` contact on contact.name = link.parent
+			where link.link_doctype = 'Customer' and link.link_name = %s
+				and ifnull(email.email_id, '') != '' and ifnull(contact.unsubscribed, 0) = 0
+				{only_billing}
+			order by contact.is_primary_contact desc, contact.creation, email.idx
+		""", customer)
+		return [r[0] for r in rows]
+
 	def _dedupe_emails(self, recipients, cc, bcc):
 		"""De-duplicate emails across recipients, cc, and bcc."""
 		def unique(seq):
@@ -666,6 +688,7 @@ class InvoicePaymentNotification(Document):
 		recipients = [billing_email] if billing_email else []
 		cc = self._split_emails(self.cc_to)
 		bcc = self._split_emails(self.bcc_to)
+		cc.extend(self._get_contact_cc_emails(customer))
 		if self.cc_document_owner:
 			owner_email = self._get_owner_email(payment_entry)
 			if owner_email:
@@ -786,6 +809,7 @@ class InvoicePaymentNotification(Document):
 		recipients = [billing_email] if billing_email else []
 		cc = self._split_emails(self.cc_to)
 		bcc = self._split_emails(self.bcc_to)
+		cc.extend(self._get_contact_cc_emails(customer))
 		if self.cc_document_owner:
 			owner_email = self._get_owner_email(sales_invoice)
 			if owner_email:

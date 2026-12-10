@@ -40,6 +40,7 @@
   "cc_to",
   "cc_document_owner",
   "cc_account_manager",
+  "cc_customer_contacts",
   "bcc_to",
   "column_break_36",
   "send_system_notification",
@@ -270,6 +271,13 @@
    "options": "\nCC\nBCC"
   },
   {
+   "description": "The primary contact receives the email; these other contacts of the customer are copied (CC). Unsubscribed contacts are skipped.",
+   "fieldname": "cc_customer_contacts",
+   "fieldtype": "Select",
+   "label": "CC Customer Contacts",
+   "options": "\nBilling Contacts\nAll Contacts"
+  },
+  {
    "description": "BCC recipients (comma separated)",
    "fieldname": "bcc_to",
    "fieldtype": "Small Text",
@@ -319,7 +327,7 @@
   }
  ],
  "links": [],
- "modified": "2026-04-17 10:00:00.000000",
+ "modified": "2026-12-10 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "Isoft Customization",
  "name": "Invoice Payment Notification",

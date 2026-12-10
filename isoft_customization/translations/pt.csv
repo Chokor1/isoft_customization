@@ -845,3 +845,7 @@ Coverage,Cobertura
 Stock value not reconciled,Valor de stock não reconciliado
 Warehouse {0} does not belong to company {1},O armazém {0} não pertence à empresa {1}
 {0} is mandatory,{0} é obrigatório
+CC Customer Contacts,CC Contactos do Cliente,
+Billing Contacts,Contactos de Faturação,
+All Contacts,Todos os Contactos,
+The primary contact receives the email; these other contacts of the customer are copied (CC). Unsubscribed contacts are skipped.,"O contacto principal recebe o email; estes outros contactos do cliente ficam em cópia (CC). Contactos que cancelaram a subscrição são ignorados.",
