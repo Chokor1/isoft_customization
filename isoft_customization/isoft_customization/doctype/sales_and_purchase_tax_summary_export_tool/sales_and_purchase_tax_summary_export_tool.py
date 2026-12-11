@@ -142,15 +142,9 @@ def generate_tax_summary_pdf(from_date, to_date):
         pdf = get_pdf(html)
 
         file_name = f"Tax-Summary-{from_date}-to-{to_date}.pdf"
-        file = frappe.get_doc({
-            "doctype": "File",
-            "file_name": file_name,
-            "content": pdf,
-            "is_private": 0
-        })
-        file.save(ignore_permissions=True)
-
-        return file.file_url
+        # Served once from the cache; nothing is saved to the site's files
+        from isoft_customization.export_downloads import deliver
+        return deliver(file_name, pdf)
         
     except Exception as e:
         frappe.log_error(f"Error generating tax summary: {str(e)}", "Tax Summary Generation Error")
