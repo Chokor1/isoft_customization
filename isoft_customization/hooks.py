@@ -46,6 +46,9 @@ app_include_js = [
 	"/assets/isoft_customization/js/item_details_rate.js",
 	# Recorder for lines that reach 100% discount by themselves (diagnostics only). See discount_trace.py.
 	"/assets/isoft_customization/js/discount_trace.js",
+	# Save right after typing in a Code / Text Editor field (print formats, scripts) kept
+	# the old text: core copies editor content 300 ms late. Flushes it before save.
+	"/assets/isoft_customization/js/editor_save_flush.js",
 ]
 
 # Scan Barcode lookup also returns the barcode's UOM (Item Barcode.posa_uom); every
