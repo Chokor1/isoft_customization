@@ -49,6 +49,9 @@ app_include_js = [
 	# Save right after typing in a Code / Text Editor field (print formats, scripts) kept
 	# the old text: core copies editor content 300 ms late. Flushes it before save.
 	"/assets/isoft_customization/js/editor_save_flush.js",
+	# Selling Settings "Several Sales Invoices from One Quotation" = Ask: confirmation
+	# listing the existing invoices. See quotation_invoices.py.
+	"/assets/isoft_customization/js/quotation_invoices.js",
 ]
 
 # Scan Barcode lookup also returns the barcode's UOM (Item Barcode.posa_uom); every
@@ -108,6 +111,8 @@ doc_events = {
 			# Reserve Stock: forced off where it cannot apply, warehouse required, bundle
 			# components kept. See invoice_reservation.py.
 			"isoft_customization.invoice_reservation.validate_sales_invoice",
+			# One invoice per Quotation (Prevent mode), per Selling Settings. See quotation_invoices.py.
+			"isoft_customization.quotation_invoices.validate",
 		],
 		"on_submit": "isoft_customization.isoft_customization.doctype.invoice_payment_notification.invoice_payment_notification.trigger_notification_on_sales_invoice_submit",
 		# Mandatory reasons, per Selling Settings. See document_reasons.py.
@@ -268,6 +273,8 @@ before_job = [
 boot_session = [
 	"isoft_customization.isoft_customization.doctype.isoft_naming_series_settings.isoft_naming_series_settings.boot_session",
 	"isoft_customization.linked_document_prices.boot_session",
+	# Selling Settings "Several Sales Invoices from One Quotation". See quotation_invoices.py.
+	"isoft_customization.quotation_invoices.boot_session",
 ]
 
 
@@ -284,6 +291,8 @@ after_migrate = [
 	# prices on invoices. After the line above: the selling section sits below the
 	# Document Reasons checkboxes.
 	"isoft_customization.linked_document_prices.setup_custom_fields",
+	# Selling Settings "Several Sales Invoices from One Quotation", below the section above.
+	"isoft_customization.quotation_invoices.setup_custom_fields",
 	# Repair a desk Page whose record still names the module it was first
 	# imported under: Frappe then looks for its .js in the wrong app and shows a
 	# blank page. See page_modules.py.
