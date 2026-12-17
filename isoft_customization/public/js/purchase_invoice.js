@@ -16,6 +16,12 @@ frappe.ui.form.on('Purchase Invoice', {
 		const queued = !!onload.isoft_background_queued;
 		const stale = cint(onload.isoft_background_stale_minutes);
 
+		if (queued || stale) {
+			// The form message area appends: drop Frappe's own "Submit this document to
+			// confirm" first so only our notice shows.
+			frm.dashboard.clear_headline();
+		}
+
 		if (queued) {
 			frm.disable_save();
 			frm.set_intro(
@@ -36,6 +42,8 @@ frappe.ui.form.on('Purchase Invoice', {
 			frm.enable_save();
 			frm.set_intro('');
 			frm.__isoft_background_queued = false;
+			// a job that failed leaves a Draft: bring Frappe's hint back
+			frm.show_submit_message();
 		}
 	},
 });
