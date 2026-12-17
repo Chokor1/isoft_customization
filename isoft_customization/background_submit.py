@@ -174,6 +174,11 @@ def queue_document_action(doc, action, rows_field="items"):
 	# enqueue_after_commit: the worker must not pick the job up before this request
 	# has committed (the lock comment above, or a failed request that rolls back).
 	doc.queue_action(action, queue=QUEUE, timeout=JOB_TIMEOUT, enqueue_after_commit=True)
+	# Commit now: that is what hands the job to Redis. A first Submit writes nothing to
+	# the database, and the web request only commits when something was written
+	# (frappe.app.after_request checks transaction_writes), so without this the job
+	# was silently dropped and the lock left behind ("never started" 10 minutes later).
+	frappe.db.commit()
 	doc.set_onload(ONLOAD_FLAG, True)
 	frappe.msgprint(
 		_(
