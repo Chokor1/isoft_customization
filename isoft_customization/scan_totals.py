@@ -50,18 +50,20 @@ def get_custom_fields():
 def setup_custom_fields():
 	"""Idempotent; runs from after_migrate."""
 	fields = get_custom_fields()
-	missing = {
-		doctype
-		for doctype, rows in fields.items()
-		for row in rows
-		if not frappe.db.exists("Custom Field", {"dt": doctype, "fieldname": row["fieldname"]})
-	}
-	create_custom_fields(fields, update=True)
+	# ignore_validate: Frappe otherwise re-checks the whole form on every field added, and an
+	# old fault there stops the migrate (Sales POS Invoice has amended_from twice on newerp).
+	create_custom_fields(fields, ignore_validate=True, update=True)
 
-	# Form meta is cached in the browser by DocType.modified.
-	for doctype in missing:
-		frappe.db.set_value("DocType", doctype, "modified", now(), update_modified=False)
-		frappe.clear_cache(doctype=doctype)
+	# Form meta is cached in the browser by DocType.modified. Compared with the fields' own
+	# creation, not with "was it missing", so a migrate that died halfway is made good.
+	for doctype in fields:
+		added = frappe.db.sql(
+			"select max(creation) from `tabCustom Field` where dt = %s and fieldname in (%s, %s)",
+			(doctype, LINES, QTY),
+		)[0][0]
+		if added and added > frappe.db.get_value("DocType", doctype, "modified"):
+			frappe.db.set_value("DocType", doctype, "modified", now(), update_modified=False)
+			frappe.clear_cache(doctype=doctype)
 
 
 def set_totals(doc, method=None):
