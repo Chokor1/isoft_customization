@@ -1,0 +1,19 @@
+/* Scan Barcode + Total Lines + Total Quantity on one line. See js/scan_totals.js. */
+.isoft-scan-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	justify-content: flex-end;
+	gap: 0 12px;
+}
+.isoft-scan-row > .frappe-control[data-fieldname="scan_barcode"] {
+	flex: 1 1 220px;
+	min-width: 0;
+}
+.isoft-scan-row > .isoft-scan-total {
+	flex: 0 0 120px;
+}
+.isoft-scan-row > .isoft-scan-total .control-value {
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}

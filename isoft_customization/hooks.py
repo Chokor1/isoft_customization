@@ -52,6 +52,8 @@ app_include_js = [
 	# Selling Settings "Several Sales Invoices from One Quotation" = Ask: confirmation
 	# listing the existing invoices. See quotation_invoices.py.
 	"/assets/isoft_customization/js/quotation_invoices.js",
+	# Total Lines / Total Quantity beside the Scan Barcode box. See scan_totals.py.
+	"/assets/isoft_customization/js/scan_totals.js",
 ]
 
 # Scan Barcode lookup also returns the barcode's UOM (Item Barcode.posa_uom); every
@@ -69,6 +71,7 @@ app_include_css = [
 	"/assets/isoft_customization/css/grid_search.css",
 	"/assets/isoft_customization/css/notification_attention.css",
 	"/assets/isoft_customization/css/target_total_assistant.css",
+	"/assets/isoft_customization/css/scan_totals.css",
 ]
 
 # ISOFT favicon instead of Frappe's / ERPNext's when Website Settings has none.
@@ -211,6 +214,21 @@ doc_events = {
 	},
 }
 
+# Total Lines / Total Quantity beside the Scan Barcode box, added to whatever each
+# document already runs above. Second event: Update Items on submitted orders.
+# Same list as DOCTYPES in scan_totals.py.
+for _doctype in (
+	"Quotation", "Sales Order", "Delivery Note", "Sales Invoice", "POS Invoice", "Sales POS Invoice",
+	"Request for Quotation", "Supplier Quotation", "Purchase Order", "Purchase Receipt", "Purchase Invoice",
+	"Material Request", "Stock Entry", "Stock Reconciliation",
+):
+	_events = doc_events.setdefault(_doctype, {})
+	for _event in ("validate", "before_update_after_submit"):
+		_handlers = _events.get(_event) or []
+		_events[_event] = ([_handlers] if isinstance(_handlers, str) else _handlers) + [
+			"isoft_customization.scan_totals.set_totals"
+		]
+
 
 # Create > Quotation on Sales Order, moved out of ERPNext's own sales_order.js, and
 # Get Items From > Quotation on the Quotation form.
@@ -293,6 +311,8 @@ after_migrate = [
 	"isoft_customization.linked_document_prices.setup_custom_fields",
 	# Selling Settings "Several Sales Invoices from One Quotation", below the section above.
 	"isoft_customization.quotation_invoices.setup_custom_fields",
+	# Total Lines / Total Quantity beside the Scan Barcode box. See scan_totals.py.
+	"isoft_customization.scan_totals.setup_custom_fields",
 	# Repair a desk Page whose record still names the module it was first
 	# imported under: Frappe then looks for its .js in the wrong app and shows a
 	# blank page. See page_modules.py.
