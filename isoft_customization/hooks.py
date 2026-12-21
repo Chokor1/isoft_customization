@@ -54,6 +54,9 @@ app_include_js = [
 	"/assets/isoft_customization/js/quotation_invoices.js",
 	# Total Lines / Total Quantity beside the Scan Barcode box. See scan_totals.py.
 	"/assets/isoft_customization/js/scan_totals.js",
+	# Report Print / PDF: a column list picked once no longer forces the generic table
+	# (dropping General Ledger's own layout) on every later print until refresh. See the file.
+	"/assets/isoft_customization/js/report_print_settings.js",
 ]
 
 # Scan Barcode lookup also returns the barcode's UOM (Item Barcode.posa_uom); every
