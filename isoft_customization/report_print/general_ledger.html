@@ -40,30 +40,49 @@ No "//" comments inside the template code: the template compiler joins all lines
 
 
 
-	/* General Ledger table: Journal Entry V2.0 layout, every cell bordered in black (inner lines too) */
+	/* General Ledger table: Journal Entry V2.0 layout, every cell bordered in black (inner lines too).
+	   Borders are drawn per cell with border-collapse: separate. With collapse, the PDF engine
+	   (wkhtmltopdf) cut rows in two at page breaks and left an empty row under the repeated heading. */
 	table.isoft-gl-table {
 		width: 100%;
-		border-collapse: collapse;
+		border-collapse: separate;
+		border-spacing: 0;
 		font-size: 12px;
 		color: #212529;
 	}
 	table.isoft-gl-table td {
-		border: 1px solid #000 !important;
+		border: none !important;
+		border-right: 1px solid #000 !important;
+		border-bottom: 1px solid #000 !important;
 		padding: 2.5px 4px !important;
 		vertical-align: top;
 	}
-	table.isoft-gl-table thead tr {
-		border: 2px solid #000 !important;
+	table.isoft-gl-table td:first-child {
+		border-left: 1px solid #000 !important;
+	}
+	table.isoft-gl-table thead {
+		display: table-header-group;
 	}
 	table.isoft-gl-table thead td {
+		border-top: 2px solid #000 !important;
+		border-bottom: 2px solid #000 !important;
 		background: #eee !important;
 		font-weight: bold;
 		text-align: left;
 		-webkit-print-color-adjust: exact;
 		print-color-adjust: exact;
 	}
+	table.isoft-gl-table thead td:first-child {
+		border-left: 2px solid #000 !important;
+	}
+	table.isoft-gl-table thead td:last-child {
+		border-right: 2px solid #000 !important;
+	}
 	table.isoft-gl-table thead td.num {
 		text-align: right;
+	}
+	table.isoft-gl-table tr {
+		page-break-inside: avoid !important;
 	}
 
 	/* Styles specific to printing and PDF generation */
