@@ -39,6 +39,33 @@ No "//" comments inside the template code: the template compiler joins all lines
 
 
 
+
+	/* General Ledger table: same look as the Journal Entry V2.0 print table */
+	table.isoft-gl-table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 12px;
+		color: #212529;
+	}
+	table.isoft-gl-table td {
+		border: 1px solid #d1d8dd !important;
+		padding: 2.5px 4px !important;
+		vertical-align: top;
+	}
+	table.isoft-gl-table thead tr {
+		border: 2px solid #000 !important;
+	}
+	table.isoft-gl-table thead td {
+		background: #eee !important;
+		font-weight: bold;
+		text-align: left;
+		-webkit-print-color-adjust: exact;
+		print-color-adjust: exact;
+	}
+	table.isoft-gl-table thead td.num {
+		text-align: right;
+	}
+
 	/* Styles specific to printing and PDF generation */
 	@media print {
 
@@ -104,31 +131,30 @@ No "//" comments inside the template code: the template compiler joins all lines
 		</div>
 	</div>
 	{% if (!picked) { %}
-	<table style="width:100%; font-size: 11px">
-		<thead style="background: linear-gradient(to right, #87CEEB, #1E90FF);; color: #fff;">
-			<tr class="title-letter-spacing"
-				style="text-align: center; font-weight:bold; background: linear-gradient(to right, #87CEEB, #1E90FF);; color: #fff;">
-				<td style="border: 1.5px solid #fff; width: 7em">{%= __("Date") %}</td>
-				<td style="border: 1.5px solid #fff; width: 10em">{%= __("Document") %}</td>
-				<td style="border: 1.5px solid #fff;">{%= __("Reference") %}</td>
+	<table class="isoft-gl-table">
+		<thead>
+			<tr>
+				<td style="width: 7em">{%= __("Date") %}</td>
+				<td style="width: 10em">{%= __("Document") %}</td>
+				<td>{%= __("Reference") %}</td>
 				{% if(filters.show_remarks) { %}
-				<td style="border: 1.5px solid #fff">{%= __("Remarks") %}</td>
+				<td>{%= __("Remarks") %}</td>
 				{% } %}
-				<td style="border: 1.5px solid #fff; width: 8em">{%= __("Debit") %}</td>
-				<td style="border: 1.5px solid #fff; width: 8em">{%= __("Credit") %}</td>
-				<td style="border: 1.5px solid #fff; width:10em">{%= __("Balance") %}</td>
+				<td class="num" style="width: 8em">{%= __("Debit") %}</td>
+				<td class="num" style="width: 8em">{%= __("Credit") %}</td>
+				<td class="num" style="width: 10em">{%= __("Balance") %}</td>
 			</tr>
 		</thead>
 		<tbody>
-			{% for(var i=0, l=data.length; i<l; i++) { %} <tr style="border: none">
+			{% for(var i=0, l=data.length; i<l; i++) { %} <tr>
 				{% if(data[i].posting_date) { %}
-				<td style="text-align: center; border: none">
+				<td style="text-align: center">
 					{%= frappe.datetime.str_to_user(data[i].posting_date) %}
 				</td>
-				<td style="border: none">
+				<td>
 					{%= data[i].voucher_type %}
 				</td>
-				<td style="border: none">
+				<td>
 					{%= data[i].voucher_no %}
 					{% if(!(filters.party || filters.account)) { %}
 					{%= data[i].party || data[i].account %}
@@ -138,7 +164,7 @@ No "//" comments inside the template code: the template compiler joins all lines
 					{% } %}
 				</td>
 				{% if(filters.show_remarks) { %}
-				<td style="border: none; font-size: 10px">
+				<td style="font-size: 10px">
 					{% if(data[i].remarks != "No Remarks" && data[i].remarks != "") { %}
 					{%= data[i].remarks %}<br>
 					{% } %}
@@ -146,12 +172,12 @@ No "//" comments inside the template code: the template compiler joins all lines
 				{% } %}
                 
 				{% if(i != 0 && i != l-1) { %}
-				<td style="text-align: right; border: none">
+				<td style="text-align: right">
 					{% if data[i].debit != 0 %}
 					{%= data[i].debit.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) %}
 					{% } %}
 				</td>
-				<td style="text-align: right; border: none">
+				<td style="text-align: right">
 					{% if data[i].credit != 0 %}
 					{%= data[i].credit.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })  %}
 					{% } %}
@@ -159,12 +185,12 @@ No "//" comments inside the template code: the template compiler joins all lines
                 {% } %}
 
 				{% } else { %}
-				<td style="text-align: center; border: none">
+				<td style="text-align: center">
 					{% if(i == 0) { %}
 					{%= frappe.datetime.str_to_user(filters.from_date) %}
 					{% } %}
 				</td>
-				<td style="text-align: left; border: none" colspan="2"><b>
+				<td style="text-align: left" colspan="2"><b>
 						{% if(i == l-2) { %}
 						{%= __("Total") %}
 						{% } else { %}
@@ -175,30 +201,30 @@ No "//" comments inside the template code: the template compiler joins all lines
 						{% } %}
 						{% } %}</b>
 				</td>
-				{% if(filters.show_remarks) { %} <td style="text-align: left; border: none"></td>{% } %}
+				{% if(filters.show_remarks) { %} <td style="text-align: left"></td>{% } %}
 				{% if(i != 0){ %}
 				{% if(i != l-1){ %}
-				<td style="text-align: right; border: none">
+				<td style="text-align: right">
 					{%= data[i].account && data[i].debit.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })  %}
 				</td>
-				<td style="text-align: right; border: none">
+				<td style="text-align: right">
 					{%= data[i].account && data[i].credit.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })  %}
 				</td>
 				{% } %}
 				{% } %}
 				{% } %}
 				{% if(i == 0) { %}
-				<td style="text-align: right; font-weight:bold; border: none" colspan="3">
+				<td style="text-align: right; font-weight:bold" colspan="3">
 					{%= format_currency(data[i].balance, filters.presentation_currency) %}
 				</td>
 			{% } else if(i == l-1) { %}
-				<td style="text-align: right; font-weight:bold; border: none" colspan="3">
+				<td style="text-align: right; font-weight:bold" colspan="3">
 					{%= format_currency(data[i].balance, filters.presentation_currency) %}
 					{% if(data[i].balance < 0){ %}Cr{% } %}
 					{% if(data[i].balance > 0){ %}Dr{% } %}
 				</td>
 			{% } else { %}
-				<td style="text-align: right; border: none">
+				<td style="text-align: right">
 					{% if(i != l-2) { %}
 						{%= data[i].balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) %}
 					{% } %}
@@ -222,9 +248,9 @@ No "//" comments inside the template code: the template compiler joins all lines
 		});
 		if (has("remarks")) left.push({ key: "remarks", label: __("Remarks"), small: true });
 		var money = [];
-		if (has("debit")) money.push({ key: "debit", label: __("Debit"), width: "8em" });
-		if (has("credit")) money.push({ key: "credit", label: __("Credit"), width: "8em" });
-		if (has("balance")) money.push({ key: "balance", label: __("Balance"), width: "10em" });
+		if (has("debit")) money.push({ num: true, key: "debit", label: __("Debit"), width: "8em" });
+		if (has("credit")) money.push({ num: true, key: "credit", label: __("Credit"), width: "8em" });
+		if (has("balance")) money.push({ num: true, key: "balance", label: __("Balance"), width: "10em" });
 		var cell_value = function (row, c) {
 			var v = row[c.key];
 			if (c.key === "posting_date") return frappe.datetime.str_to_user(v);
@@ -236,24 +262,23 @@ No "//" comments inside the template code: the template compiler joins all lines
 			return frappe.utils.escape_html(String(v));
 		};
 	%}
-	<table style="width:100%; font-size: 11px">
-		<thead style="background: linear-gradient(to right, #87CEEB, #1E90FF);; color: #fff;">
-			<tr class="title-letter-spacing"
-				style="text-align: center; font-weight:bold; background: linear-gradient(to right, #87CEEB, #1E90FF);; color: #fff;">
+	<table class="isoft-gl-table">
+		<thead>
+			<tr>
 				{% left.concat(money).forEach(function (c) { %}
-				<td style="border: 1.5px solid #fff;{% if (c.width) { %} width: {%= c.width %};{% } %}">{%= c.label %}</td>
+				<td{% if (c.num) { %} class="num"{% } %}{% if (c.width) { %} style="width: {%= c.width %}"{% } %}>{%= c.label %}</td>
 				{% }); %}
 			</tr>
 		</thead>
 		<tbody>
 			{% for (var i = 0, l = data.length; i < l; i++) { var row = data[i]; %}
-			<tr style="border: none">
+			<tr>
 				{% if (row.posting_date) { %}
 					{% left.forEach(function (c) { %}
-					<td style="border: none; text-align: {%= c.align || "left" %};{% if (c.small) { %} font-size: 10px;{% } %}">{%= cell_value(row, c) %}</td>
+					<td style="text-align: {%= c.align || "left" %};{% if (c.small) { %} font-size: 10px;{% } %}">{%= cell_value(row, c) %}</td>
 					{% }); %}
 					{% money.forEach(function (c) { %}
-					<td style="text-align: right; border: none">
+					<td style="text-align: right">
 						{% if (c.key === "balance") { %}{%= amt(row.balance) %}{% } else if (flt(row[c.key]) !== 0) { %}{%= amt(row[c.key]) %}{% } %}
 					</td>
 					{% }); %}
@@ -265,13 +290,13 @@ No "//" comments inside the template code: the template compiler joins all lines
 						var label_span = left.length;
 					%}
 					{% if (left.length && left[0].key === "posting_date" && left.length > 1) { label_span = left.length - 1; %}
-					<td style="text-align: center; border: none">{% if (i == 0) { %}{%= frappe.datetime.str_to_user(filters.from_date) %}{% } %}</td>
+					<td style="text-align: center">{% if (i == 0) { %}{%= frappe.datetime.str_to_user(filters.from_date) %}{% } %}</td>
 					{% } %}
 					{% if (left.length) { %}
-					<td style="text-align: left; border: none" colspan="{%= label_span %}"><b>{%= label %}</b></td>
+					<td style="text-align: left" colspan="{%= label_span %}"><b>{%= label %}</b></td>
 					{% } %}
 					{% if (money.length && (i == 0 || i == l-1)) { %}
-					<td style="text-align: right; font-weight:bold; border: none" colspan="{%= money.length %}">
+					<td style="text-align: right; font-weight:bold" colspan="{%= money.length %}">
 						{% if (has("balance")) { %}
 						{%= format_currency(row.balance, filters.presentation_currency) %}
 						{% if (i == l-1 && row.balance < 0) { %}Cr{% } %}
@@ -280,7 +305,7 @@ No "//" comments inside the template code: the template compiler joins all lines
 					</td>
 					{% } else { %}
 					{% money.forEach(function (c) { %}
-					<td style="text-align: right; border: none">
+					<td style="text-align: right">
 						{% if (c.key === "balance") { %}{% if (i != l-2) { %}{%= amt(row.balance) %}{% } %}{% } else { %}{%= row.account && amt(row[c.key]) %}{% } %}
 					</td>
 					{% }); %}
