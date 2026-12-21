@@ -57,6 +57,9 @@ app_include_js = [
 	# Report Print / PDF: a column list picked once no longer sticks until refresh, and
 	# Pick Columns keeps a report's own design when its template supports it. See the file.
 	"/assets/isoft_customization/js/report_print_settings.js",
+	# First save of a Print Format after opening it stored the original HTML: a meta load
+	# swapped the open document for a copy. Open forms keep their document. See the file.
+	"/assets/isoft_customization/js/open_form_doc_guard.js",
 ]
 
 # Scan Barcode lookup also returns the barcode's UOM (Item Barcode.posa_uom); every
