@@ -54,8 +54,8 @@ app_include_js = [
 	"/assets/isoft_customization/js/quotation_invoices.js",
 	# Total Lines / Total Quantity beside the Scan Barcode box. See scan_totals.py.
 	"/assets/isoft_customization/js/scan_totals.js",
-	# Report Print / PDF: a column list picked once no longer forces the generic table
-	# (dropping General Ledger's own layout) on every later print until refresh. See the file.
+	# Report Print / PDF: a column list picked once no longer sticks until refresh, and
+	# Pick Columns keeps a report's own design when its template supports it. See the file.
 	"/assets/isoft_customization/js/report_print_settings.js",
 ]
 
@@ -68,6 +68,10 @@ override_whitelisted_methods = {
 	# normal invoices got a stray return-account tax row (34542 / 34541). See the file.
 	"erpnext.stock.get_item_details.get_item_tax_map":
 		"isoft_customization.overrides.item_tax_map.get_item_tax_map",
+	# Query report print templates from isoft_customization/report_print/ (General Ledger:
+	# same design, and Pick Columns keeps it instead of the generic table). See the file.
+	"frappe.desk.query_report.get_script":
+		"isoft_customization.overrides.report_print_format.get_script",
 }
 
 app_include_css = [

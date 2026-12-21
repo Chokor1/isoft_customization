@@ -1,0 +1,298 @@
+<!-- Modified on 24-01-2025 chokor
+-->
+<!-- isoft:pick-columns
+General Ledger print, served by isoft_customization (overrides/report_print_format.py) in place
+of erpnext/accounts/report/general_ledger/general_ledger.html. Without Pick Columns the output is the same
+as that file. With Pick Columns (js/report_print_settings.js sets report.__isoft_picked)
+the same design shows only the picked columns: Date, Document, Reference, Remarks, Debit, Credit and
+Balance where picked, and any other picked report column after Reference.
+No "//" comments inside the template code: the template compiler joins all lines into one. -->
+{% var picked = report && report.__isoft_picked; %}
+
+<style type="text/css">
+	/* General styles for both screen display and print */
+	body,
+	html {
+		margin-top: 10;
+		padding: 0;
+		width: 100%;
+		height: auto;
+		/* Allow content to expand */
+		font-family: Arial, sans-serif;
+		/* Example font */
+	}
+
+	.print-format {
+		padding: 5px 5px 5px 5px !important;
+	}
+
+	.print-format-preview {
+		padding: 5px 5px 5px 5px;
+	}
+
+	/* Ensure consistent letter spacing across all media */
+	.title-letter-spacing {
+		letter-spacing: .2rem;
+	}
+
+	
+
+
+
+	/* Styles specific to printing and PDF generation */
+	@media print {
+
+		/* Set page size and margins for printing */
+		@page {
+			size: A4;
+			/* Use fixed A4 page size */
+			margin-top: 10mm;
+		}
+
+		/* Force a page break before elements with the class "page-break" */
+		.page-break {
+			page-break-before: always;
+			margin-top: 10mm;
+			/* Add some space after the break */
+		}
+
+		/* Ensure table headers repeat on each printed page */
+		thead {
+			display: table-header-group;
+		}
+
+		/* Ensure table footers repeat on each printed page */
+		tfoot {
+			display: table-footer-group;
+		}
+
+		/* th, td {
+            padding: 1px;
+            border: 1px solid black; /* Example border for clarity */
+		/*} */
+
+		/* Hide elements that should not appear in print (optional) */
+		.no-print {
+			display: none !important;
+		}
+	}
+</style>
+
+<br>
+<div style="font-family:Arial">
+	<div>
+		<div class="title-letter-spacing" style="text-align:center; font-size:15px; text-decoration:underline;">
+			<b>
+				{%= __("STATEMENT OF ACCOUNTS") %}<br>
+				{% if (filters.party_name) { %}
+				<br>{%= filters.party_name %}
+				{% } else if (filters.party && filters.party.length) { %}
+				<br>{%= filters.party %}
+				{% } else if (filters.account) { %}
+				<br>{%= filters.account %}
+				{% } else { %}
+				<br>{%= __("All Parties") %}
+				{% } %}
+			</b>
+		</div>
+		<div style="text-align:center; font-size:13px;">
+			<b>
+				{%= frappe.datetime.str_to_user(filters.from_date) %}
+				{%= __("to") %}
+				{%= frappe.datetime.str_to_user(filters.to_date) %}<br><br>
+			</b>
+		</div>
+	</div>
+	{% if (!picked) { %}
+	<table style="width:100%; font-size: 11px">
+		<thead style="background: linear-gradient(to right, #87CEEB, #1E90FF);; color: #fff;">
+			<tr class="title-letter-spacing"
+				style="text-align: center; font-weight:bold; background: linear-gradient(to right, #87CEEB, #1E90FF);; color: #fff;">
+				<td style="border: 1.5px solid #fff; width: 7em">{%= __("Date") %}</td>
+				<td style="border: 1.5px solid #fff; width: 10em">{%= __("Document") %}</td>
+				<td style="border: 1.5px solid #fff;">{%= __("Reference") %}</td>
+				{% if(filters.show_remarks) { %}
+				<td style="border: 1.5px solid #fff">{%= __("Remarks") %}</td>
+				{% } %}
+				<td style="border: 1.5px solid #fff; width: 8em">{%= __("Debit") %}</td>
+				<td style="border: 1.5px solid #fff; width: 8em">{%= __("Credit") %}</td>
+				<td style="border: 1.5px solid #fff; width:10em">{%= __("Balance") %}</td>
+			</tr>
+		</thead>
+		<tbody>
+			{% for(var i=0, l=data.length; i<l; i++) { %} <tr style="border: none">
+				{% if(data[i].posting_date) { %}
+				<td style="text-align: center; border: none">
+					{%= frappe.datetime.str_to_user(data[i].posting_date) %}
+				</td>
+				<td style="border: none">
+					{%= data[i].voucher_type %}
+				</td>
+				<td style="border: none">
+					{%= data[i].voucher_no %}
+					{% if(!(filters.party || filters.account)) { %}
+					{%= data[i].party || data[i].account %}
+					{% } %}   &nbsp; 
+					{% if(data[i].bill_no) { %}
+					{%= __("Supp Inv No.") %}: {%= data[i].bill_no %}
+					{% } %}
+				</td>
+				{% if(filters.show_remarks) { %}
+				<td style="border: none; font-size: 10px">
+					{% if(data[i].remarks != "No Remarks" && data[i].remarks != "") { %}
+					{%= data[i].remarks %}<br>
+					{% } %}
+				</td>
+				{% } %}
+                
+				{% if(i != 0 && i != l-1) { %}
+				<td style="text-align: right; border: none">
+					{% if data[i].debit != 0 %}
+					{%= data[i].debit.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) %}
+					{% } %}
+				</td>
+				<td style="text-align: right; border: none">
+					{% if data[i].credit != 0 %}
+					{%= data[i].credit.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })  %}
+					{% } %}
+				</td>
+                {% } %}
+
+				{% } else { %}
+				<td style="text-align: center; border: none">
+					{% if(i == 0) { %}
+					{%= frappe.datetime.str_to_user(filters.from_date) %}
+					{% } %}
+				</td>
+				<td style="text-align: left; border: none" colspan="2"><b>
+						{% if(i == l-2) { %}
+						{%= __("Total") %}
+						{% } else { %}
+						{% if(i == l-1) { %}
+						{%= __("Closing [Opening + Total] ") %}
+						{% } else { %}
+						{%= frappe.format(data[i].account, {fieldtype: "Link"}) || "&nbsp;" %}
+						{% } %}
+						{% } %}</b>
+				</td>
+				{% if(filters.show_remarks) { %} <td style="text-align: left; border: none"></td>{% } %}
+				{% if(i != 0){ %}
+				{% if(i != l-1){ %}
+				<td style="text-align: right; border: none">
+					{%= data[i].account && data[i].debit.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })  %}
+				</td>
+				<td style="text-align: right; border: none">
+					{%= data[i].account && data[i].credit.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })  %}
+				</td>
+				{% } %}
+				{% } %}
+				{% } %}
+				{% if(i == 0) { %}
+				<td style="text-align: right; font-weight:bold; border: none" colspan="3">
+					{%= format_currency(data[i].balance, filters.presentation_currency) %}
+				</td>
+			{% } else if(i == l-1) { %}
+				<td style="text-align: right; font-weight:bold; border: none" colspan="3">
+					{%= format_currency(data[i].balance, filters.presentation_currency) %}
+					{% if(data[i].balance < 0){ %}Cr{% } %}
+					{% if(data[i].balance > 0){ %}Dr{% } %}
+				</td>
+			{% } else { %}
+				<td style="text-align: right; border: none">
+					{% if(i != l-2) { %}
+						{%= data[i].balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) %}
+					{% } %}
+				</td>
+			{% } %}
+				</tr>
+				{% endfor%}
+		</tbody>
+	</table>
+	{% } else { %}
+	{%
+		var has = function (f) { return picked.indexOf(f) !== -1; };
+		var amt = function (v) { return flt(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+		var design_fields = ["posting_date", "voucher_type", "voucher_no", "remarks", "debit", "credit", "balance"];
+		var left = [];
+		if (has("posting_date")) left.push({ key: "posting_date", label: __("Date"), width: "7em", align: "center" });
+		if (has("voucher_type")) left.push({ key: "voucher_type", label: __("Document"), width: "10em" });
+		if (has("voucher_no")) left.push({ key: "voucher_no", label: __("Reference") });
+		(columns || []).forEach(function (df) {
+			if (design_fields.indexOf(df.fieldname) === -1) left.push({ key: df.fieldname, label: __(df.label), df: df });
+		});
+		if (has("remarks")) left.push({ key: "remarks", label: __("Remarks"), small: true });
+		var money = [];
+		if (has("debit")) money.push({ key: "debit", label: __("Debit"), width: "8em" });
+		if (has("credit")) money.push({ key: "credit", label: __("Credit"), width: "8em" });
+		if (has("balance")) money.push({ key: "balance", label: __("Balance"), width: "10em" });
+		var cell_value = function (row, c) {
+			var v = row[c.key];
+			if (c.key === "posting_date") return frappe.datetime.str_to_user(v);
+			if (c.key === "remarks" && v === "No Remarks") return "";
+			if (v === undefined || v === null || v === "") return "";
+			var ft = c.df && c.df.fieldtype;
+			if (ft === "Currency" || ft === "Float") return amt(v);
+			if (ft === "Date") return frappe.datetime.str_to_user(v);
+			return frappe.utils.escape_html(String(v));
+		};
+	%}
+	<table style="width:100%; font-size: 11px">
+		<thead style="background: linear-gradient(to right, #87CEEB, #1E90FF);; color: #fff;">
+			<tr class="title-letter-spacing"
+				style="text-align: center; font-weight:bold; background: linear-gradient(to right, #87CEEB, #1E90FF);; color: #fff;">
+				{% left.concat(money).forEach(function (c) { %}
+				<td style="border: 1.5px solid #fff;{% if (c.width) { %} width: {%= c.width %};{% } %}">{%= c.label %}</td>
+				{% }); %}
+			</tr>
+		</thead>
+		<tbody>
+			{% for (var i = 0, l = data.length; i < l; i++) { var row = data[i]; %}
+			<tr style="border: none">
+				{% if (row.posting_date) { %}
+					{% left.forEach(function (c) { %}
+					<td style="border: none; text-align: {%= c.align || "left" %};{% if (c.small) { %} font-size: 10px;{% } %}">{%= cell_value(row, c) %}</td>
+					{% }); %}
+					{% money.forEach(function (c) { %}
+					<td style="text-align: right; border: none">
+						{% if (c.key === "balance") { %}{%= amt(row.balance) %}{% } else if (flt(row[c.key]) !== 0) { %}{%= amt(row[c.key]) %}{% } %}
+					</td>
+					{% }); %}
+				{% } else { %}
+					{%
+						var label = (i == l-2) ? __("Total")
+							: (i == l-1) ? __("Closing [Opening + Total] ")
+							: (frappe.format(row.account, { fieldtype: "Link" }) || "&nbsp;");
+						var label_span = left.length;
+					%}
+					{% if (left.length && left[0].key === "posting_date" && left.length > 1) { label_span = left.length - 1; %}
+					<td style="text-align: center; border: none">{% if (i == 0) { %}{%= frappe.datetime.str_to_user(filters.from_date) %}{% } %}</td>
+					{% } %}
+					{% if (left.length) { %}
+					<td style="text-align: left; border: none" colspan="{%= label_span %}"><b>{%= label %}</b></td>
+					{% } %}
+					{% if (money.length && (i == 0 || i == l-1)) { %}
+					<td style="text-align: right; font-weight:bold; border: none" colspan="{%= money.length %}">
+						{% if (has("balance")) { %}
+						{%= format_currency(row.balance, filters.presentation_currency) %}
+						{% if (i == l-1 && row.balance < 0) { %}Cr{% } %}
+						{% if (i == l-1 && row.balance > 0) { %}Dr{% } %}
+						{% } %}
+					</td>
+					{% } else { %}
+					{% money.forEach(function (c) { %}
+					<td style="text-align: right; border: none">
+						{% if (c.key === "balance") { %}{% if (i != l-2) { %}{%= amt(row.balance) %}{% } %}{% } else { %}{%= row.account && amt(row[c.key]) %}{% } %}
+					</td>
+					{% }); %}
+					{% } %}
+				{% } %}
+			</tr>
+			{% } %}
+		</tbody>
+	</table>
+	{% } %}
+	<p class="text-right text-muted" style="font-size: 0.85rem; margin-top: 30px; border-top: 1px solid #ccc; padding-top: 10px;">
+		Printed on {%= frappe.datetime.str_to_user(frappe.datetime.get_datetime_as_string()) %} |
+		<span style="color: #6c757d;">{%= __("Generated by") %} <strong style="color: #4690da;">ISOFT ERP</strong></span>
+	  </p>
+</div>
