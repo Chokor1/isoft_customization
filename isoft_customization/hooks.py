@@ -75,6 +75,14 @@ override_whitelisted_methods = {
 	# same design, and Pick Columns keeps it instead of the generic table). See the file.
 	"frappe.desk.query_report.get_script":
 		"isoft_customization.overrides.report_print_format.get_script",
+	# PDFs embed the site's own images (letter head...) from disk instead of wkhtmltopdf
+	# downloading them: some servers cannot reach their own address. See the file.
+	"frappe.utils.print_format.download_pdf":
+		"isoft_customization.overrides.pdf_local_images.download_pdf",
+	"frappe.utils.print_format.download_multi_pdf":
+		"isoft_customization.overrides.pdf_local_images.download_multi_pdf",
+	"frappe.utils.print_format.report_to_pdf":
+		"isoft_customization.overrides.pdf_local_images.report_to_pdf",
 }
 
 app_include_css = [

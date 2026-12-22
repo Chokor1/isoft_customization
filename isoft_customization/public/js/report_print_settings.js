@@ -18,6 +18,19 @@
 	const core_get_print_settings = frappe.ui.get_print_settings;
 
 	frappe.ui.get_print_settings = function (pdf, callback, letter_head, pick_columns) {
+		// Core pre-selects only the report's or the default company's letter head. When
+		// neither names one, use the Letter Head ticked "Is Default" (stored as the
+		// letter_head default); without it the dialog sent no letter head at all.
+		if (!letter_head) {
+			const company = frappe.defaults.get_default("company");
+			const company_doc = company && locals[":Company"] && locals[":Company"][company];
+			if (!(company_doc && company_doc.default_letter_head)) {
+				const site_default = frappe.defaults.get_default("letter_head");
+				if (site_default && frappe.boot.letter_heads && frappe.boot.letter_heads[site_default]) {
+					letter_head = site_default;
+				}
+			}
+		}
 		const shared = locals[":Print Settings"] && locals[":Print Settings"]["Print Settings"];
 		const before = shared ? Object.assign({}, shared) : null;
 
