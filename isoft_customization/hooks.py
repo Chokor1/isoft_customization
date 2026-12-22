@@ -54,8 +54,8 @@ app_include_js = [
 	"/assets/isoft_customization/js/quotation_invoices.js",
 	# Total Lines / Total Quantity beside the Scan Barcode box. See scan_totals.py.
 	"/assets/isoft_customization/js/scan_totals.js",
-	# Report Print / PDF: a column list picked once no longer sticks until refresh, and
-	# Pick Columns keeps a report's own design when its template supports it. See the file.
+	# Report Print / PDF: a column list picked once no longer forces the generic table
+	# (dropping General Ledger's own layout) on every later print until refresh. See the file.
 	"/assets/isoft_customization/js/report_print_settings.js",
 	# First save of a Print Format after opening it stored the original HTML: a meta load
 	# swapped the open document for a copy. Open forms keep their document. See the file.
@@ -71,18 +71,6 @@ override_whitelisted_methods = {
 	# normal invoices got a stray return-account tax row (34542 / 34541). See the file.
 	"erpnext.stock.get_item_details.get_item_tax_map":
 		"isoft_customization.overrides.item_tax_map.get_item_tax_map",
-	# Query report print templates from isoft_customization/report_print/ (General Ledger:
-	# same design, and Pick Columns keeps it instead of the generic table). See the file.
-	"frappe.desk.query_report.get_script":
-		"isoft_customization.overrides.report_print_format.get_script",
-	# PDFs embed the site's own images (letter head...) from disk instead of wkhtmltopdf
-	# downloading them: some servers cannot reach their own address. See the file.
-	"frappe.utils.print_format.download_pdf":
-		"isoft_customization.overrides.pdf_local_images.download_pdf",
-	"frappe.utils.print_format.download_multi_pdf":
-		"isoft_customization.overrides.pdf_local_images.download_multi_pdf",
-	"frappe.utils.print_format.report_to_pdf":
-		"isoft_customization.overrides.pdf_local_images.report_to_pdf",
 }
 
 app_include_css = [
