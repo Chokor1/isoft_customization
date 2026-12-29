@@ -871,3 +871,10 @@ Quotation already invoiced,Cotação já faturada,
 This Quotation already has a Sales Invoice:,Esta Cotação já tem uma Fatura:,
 Save another invoice for it?,Guardar outra fatura para ela?,
 Total Lines,Total de linhas,
+This document's {0} is already running in the background (started {1} minutes ago). The form refreshes when it finishes.,A {0} deste documento já está a decorrer em segundo plano (iniciada há {1} minutos). O formulário actualiza-se quando terminar.
+This document's {0} is already queued in the background ({1} jobs ahead of it). The form refreshes when it finishes.,A {0} deste documento já está em fila em segundo plano ({1} tarefas à frente). O formulário actualiza-se quando terminar.
+Already in progress,Já em curso
+The {0} of this document is running in the background (started {1} minutes ago). Submit and Cancel are unavailable until it finishes; the form refreshes automatically.,A {0} deste documento está a decorrer em segundo plano (iniciada há {1} minutos). Submeter e Cancelar ficam indisponíveis até terminar; o formulário actualiza-se automaticamente.
+"The {0} of this document is queued in the background since {1} minutes ago, with {2} jobs ahead of it. The form refreshes automatically when it finishes.","A {0} deste documento está em fila em segundo plano há {1} minutos, com {2} tarefas à frente. O formulário actualiza-se automaticamente quando terminar."
+{0} (running for {1} minutes),{0} (em execução há {1} minutos)
+The background worker is busy with: {0},O worker de segundo plano está ocupado com: {0}

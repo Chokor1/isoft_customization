@@ -63,6 +63,8 @@ STALE_LOCK_SECONDS = 600
 
 ONLOAD_FLAG = "isoft_background_queued"
 STALE_FLAG = "isoft_background_stale_minutes"
+JOB_FLAG = "isoft_background_job"
+EXECUTE_ACTION = "frappe.model.document.execute_action"
 
 ACTION_LABELS = {
 	"submit": "submission",
@@ -132,6 +134,103 @@ def worker_available(queue=QUEUE):
 		return False
 
 
+def _minutes_since(utc_dt):
+	if not utc_dt:
+		return 0
+	import datetime
+
+	return max(0, int((datetime.datetime.utcnow() - utc_dt).total_seconds() // 60))
+
+
+def _job_target(job):
+	"""(doctype, name, action) of a queued execute_action job for this site, else None."""
+	kw = getattr(job, "kwargs", None) or {}
+	if kw.get("site") != frappe.local.site or kw.get("method") != EXECUTE_ACTION:
+		return None
+	inner = kw.get("kwargs") or {}
+	return inner.get("doctype"), inner.get("name"), (inner.get("action") or "").lstrip("_")
+
+
+def _describe_job(job):
+	target = _job_target(job)
+	if target:
+		return "{0} {1} ({2})".format(target[0], target[1], _(ACTION_LABELS.get(target[2], target[2])))
+	kw = getattr(job, "kwargs", None) or {}
+	inner = kw.get("kwargs") or {}
+	label = inner.get("job_type") or kw.get("job_name") or kw.get("method") or job.func_name
+	site = kw.get("site")
+	if site and site != frappe.local.site:
+		label = "{0} [{1}]".format(label, site)
+	return label
+
+
+def find_document_job(doc):
+	"""Where this document's background job is, read from RQ itself.
+
+	The file lock alone cannot tell: execute_action deletes it the moment a worker
+	STARTS the job, and a job waiting behind another long job keeps an old lock
+	without being lost. Returns None when no job exists, else a dict with
+	``state`` 'running' or 'queued', ``action``, ``minutes`` and, while queued,
+	``ahead`` (jobs in front) and ``running`` (what the queue's workers are busy with).
+	"""
+	try:
+		from rq import Worker
+		from rq.job import Job
+		from frappe.utils.background_jobs import get_redis_conn, get_queue
+
+		conn = get_redis_conn()
+		queue = get_queue(QUEUE)
+	except Exception:
+		return None
+
+	key = (doc.doctype, doc.name)
+	running = []
+	try:
+		workers = [w for w in Worker.all(connection=conn) if QUEUE in w.queue_names()]
+	except Exception:
+		workers = []
+	for worker in workers:
+		try:
+			job = worker.get_current_job()
+		except Exception:
+			job = None
+		if not job:
+			continue
+		target = _job_target(job)
+		if target and target[:2] == key:
+			return {"state": "running", "action": target[2], "minutes": _minutes_since(job.started_at)}
+		running.append({"job": _describe_job(job), "minutes": _minutes_since(job.started_at)})
+
+	try:
+		job_ids = queue.job_ids
+	except Exception:
+		job_ids = []
+	for position, job_id in enumerate(job_ids):
+		try:
+			job = Job.fetch(job_id, connection=conn)
+		except Exception:
+			continue
+		target = _job_target(job)
+		if target and target[:2] == key:
+			return {
+				"state": "queued",
+				"action": target[2],
+				"minutes": _minutes_since(job.enqueued_at),
+				"ahead": position,
+				"running": running,
+			}
+	return None
+
+
+def get_job_status(doc, rows_field="items"):
+	"""find_document_job, but only paid for when the document could have a job."""
+	if not doc.creation or doc.docstatus == 2:
+		return None
+	if lock_age(doc) is None and len(doc.get(rows_field) or []) <= max(get_min_rows(), 0):
+		return None
+	return find_document_job(doc)
+
+
 def should_run_in_background(doc, rows_field="items"):
 	if not is_interactive_request():
 		return False
@@ -146,7 +245,7 @@ def should_run_in_background(doc, rows_field="items"):
 
 def clear_stale_lock(doc):
 	age = lock_age(doc)
-	if age is not None and age > STALE_LOCK_SECONDS:
+	if age is not None and age > STALE_LOCK_SECONDS and not find_document_job(doc):
 		doc.unlock()
 		try:
 			frappe.logger("isoft_customization").warning(
@@ -164,6 +263,22 @@ def clear_stale_lock(doc):
 				"A previous background job for this document never started and its lock was cleared automatically."
 			),
 		)
+
+
+def refuse_if_job_pending(doc):
+	"""A second click while the first job waits or runs would only queue a duplicate."""
+	job = find_document_job(doc)
+	if not job:
+		return
+	if job["state"] == "running":
+		msg = _("This document's {0} is already running in the background (started {1} minutes ago). The form refreshes when it finishes.").format(
+			_(ACTION_LABELS.get(job["action"], job["action"])), job["minutes"]
+		)
+	else:
+		msg = _("This document's {0} is already queued in the background ({1} jobs ahead of it). The form refreshes when it finishes.").format(
+			_(ACTION_LABELS.get(job["action"], job["action"])), job["ahead"]
+		)
+	frappe.throw(msg, title=_("Already in progress"))
 
 
 def queue_document_action(doc, action, rows_field="items"):
@@ -196,12 +311,16 @@ class BackgroundSubmitMixin(object):
 
 	def onload(self):
 		super(BackgroundSubmitMixin, self).onload()
-		self.set_onload(ONLOAD_FLAG, is_queued(self))
-		self.set_onload(STALE_FLAG, stale_minutes(self))
+		job = get_job_status(self, self.background_rows_field)
+		self.set_onload(JOB_FLAG, job)
+		self.set_onload(ONLOAD_FLAG, bool(job) or is_queued(self))
+		# A lock past its age limit is only "stale" when RQ has no job for it.
+		self.set_onload(STALE_FLAG, 0 if job else stale_minutes(self))
 
 	def _wants_background(self):
 		if not should_run_in_background(self, self.background_rows_field):
 			return False
+		refuse_if_job_pending(self)
 		if worker_available():
 			return True
 		# Queueing now would strand the document behind a lock nobody clears.
