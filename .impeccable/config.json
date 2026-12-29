@@ -1,0 +1,53 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "isoft_customization/report_print/general_ledger.html"
+        ],
+        "createdAt": "2026-12-21T09:19:26.904Z",
+        "reason": "Verbatim copy of the production General Ledger print design (erpnext general_ledger.html); on 2026-12-21 the user chose to keep this design and only add Pick Columns support"
+      },
+      {
+        "rule": "tiny-text",
+        "value": "*",
+        "files": [
+          "isoft_customization/report_print/general_ledger.html"
+        ],
+        "createdAt": "2026-12-21T09:19:26.909Z",
+        "reason": "Verbatim copy of the production General Ledger print design (erpnext general_ledger.html); on 2026-12-21 the user chose to keep this design and only add Pick Columns support"
+      },
+      {
+        "rule": "wide-tracking",
+        "value": "*",
+        "files": [
+          "isoft_customization/report_print/general_ledger.html"
+        ],
+        "createdAt": "2026-12-21T14:25:28.437Z",
+        "reason": "Comes from the production General Ledger print design copied from ERPNext (title letter-spacing on the uppercase STATEMENT OF ACCOUNTS heading, 10px remarks column). On 2026-12-21 the user asked to keep that design and change only the table borders"
+      },
+      {
+        "rule": "undersized-ui-text",
+        "value": "*",
+        "files": [
+          "isoft_customization/report_print/general_ledger.html"
+        ],
+        "createdAt": "2026-12-21T14:25:28.442Z",
+        "reason": "Comes from the production General Ledger print design copied from ERPNext (title letter-spacing on the uppercase STATEMENT OF ACCOUNTS heading, 10px remarks column). On 2026-12-21 the user asked to keep that design and change only the table borders"
+      },
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "isoft_customization/public/js/report_print_settings.js"
+        ],
+        "createdAt": "2026-12-21T14:39:54.759Z",
+        "reason": "False positive: the flagged '<img' is inside a JavaScript regular expression that finds image tags to embed; the file renders no images"
+      }
+    ]
+  }
+}
