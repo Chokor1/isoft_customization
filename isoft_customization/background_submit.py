@@ -25,7 +25,7 @@ Behaviour
   0 to switch the feature off for a site.
 * The job runs on the ``long`` queue with its own timeout (JOB_TIMEOUT). While
   it is queued the document carries a Frappe file lock; the form script
-  ``public/js/purchase_invoice.js`` reads the ``__onload`` flag set here and
+  ``public/js/background_submit_form.js`` reads the ``__onload`` flag set here and
   hides Submit / Cancel until the job has landed. On success the worker's save
   publishes ``doc_update`` and the open form reloads by itself. On failure
   ``frappe.model.document.execute_action`` rolls back, adds an "Action Failed"

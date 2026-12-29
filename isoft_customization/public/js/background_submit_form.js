@@ -1,4 +1,4 @@
-// Queued-state handling for large Purchase Invoices.
+// Queued-state handling for large Purchase Invoices and Purchase Receipts.
 //
 // Server side (isoft_customization/background_submit.py) hands the submit or
 // cancel of a document with many rows to a background worker and marks the
@@ -7,10 +7,10 @@
 // say what is going on. The worker's save publishes doc_update, which makes the
 // desk reload the form on its own, and this script then restores the button.
 //
-// Layered on with doctype_js, which Frappe merges across apps, so it stacks with
-// ERPNext's own purchase_invoice.js.
+// Loaded through app_include_js so one copy serves every DocType that uses
+// BackgroundSubmitMixin; form handlers stack with ERPNext's own scripts.
 
-frappe.ui.form.on('Purchase Invoice', {
+const isoft_background_submit_handlers = {
 	refresh: function (frm) {
 		const onload = frm.doc.__onload || {};
 		const queued = !!onload.isoft_background_queued;
@@ -46,4 +46,8 @@ frappe.ui.form.on('Purchase Invoice', {
 			frm.show_submit_message();
 		}
 	},
+};
+
+['Purchase Invoice', 'Purchase Receipt'].forEach(function (doctype) {
+	frappe.ui.form.on(doctype, isoft_background_submit_handlers);
 });

@@ -54,6 +54,8 @@ app_include_js = [
 	"/assets/isoft_customization/js/quotation_invoices.js",
 	# Total Lines / Total Quantity beside the Scan Barcode box. See scan_totals.py.
 	"/assets/isoft_customization/js/scan_totals.js",
+	# Large Purchase Invoices / Receipts: hides Submit and Cancel while the background job runs. See background_submit.py.
+	"/assets/isoft_customization/js/background_submit_form.js",
 	# Report Print / PDF: a column list picked once no longer forces the generic table
 	# (dropping General Ledger's own layout) on every later print until refresh. See the file.
 	"/assets/isoft_customization/js/report_print_settings.js",
@@ -249,7 +251,6 @@ doctype_js = {
 	# Default Difference Account per Stock Entry Type. See stock_entry_type_accounts.py.
 	"Stock Entry": "public/js/stock_entry.js",
 	"Stock Entry Type": "public/js/stock_entry_type.js",
-	"Purchase Invoice": "public/js/purchase_invoice.js",
 	"Pricing Rule": "public/js/pricing_rule.js",
 	# Fetch Items from Warehouse with Brand and Item Group filters. See stock_reco_fetch.py.
 	"Stock Reconciliation": "public/js/stock_reconciliation.js",
@@ -260,6 +261,8 @@ doctype_js = {
 # Threshold: site_config `background_submit_min_rows` (default 200, 0 = off).
 override_doctype_class = {
 	"Purchase Invoice": "isoft_customization.overrides.purchase_invoice.IsoftPurchaseInvoice",
+	# Same for Purchase Receipt, stacked on isoft_angola_tax_compliance's class. See overrides/purchase_receipt.py.
+	"Purchase Receipt": "isoft_customization.overrides.purchase_receipt.IsoftPurchaseReceipt",
 	# Apply On "Item Group and Brand": keeps both tables on save. See item_group_and_brand.py.
 	"Pricing Rule": "isoft_customization.overrides.pricing_rule.IsoftPricingRule",
 	# CC field on Auto Email Report. See auto_email_report_cc.py.
