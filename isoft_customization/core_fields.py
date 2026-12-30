@@ -64,16 +64,139 @@ FIELDS = {
 			"insert_after": "is_cancelled",
 		},
 	],
+	"Stock Settings": [
+		{
+			"fieldname": "sales_return_settings_section",
+			"fieldtype": "Section Break",
+			"label": "Sales Return Settings",
+			"insert_after": "allow_from_pr",
+		},
+		{
+			"fieldname": "force_warehouse_selection_on_returns",
+			"fieldtype": "Check",
+			"label": "Ask User to Select Warehouse on Sales Returns",
+			"description": "The warehouse is not copied from the original document when a Credit Note (with Update Stock) or a Delivery Note Return is created. The user has to pick it.",
+			"default": "0",
+			"insert_after": "sales_return_settings_section",
+		},
+		{
+			"fieldname": "allowed_return_warehouses",
+			"fieldtype": "Table",
+			"label": "Allowed Return Warehouses",
+			"description": "Only these warehouses can be selected on Credit Notes and Delivery Note Returns. Leave empty to allow any warehouse.",
+			"options": "Allowed Return Warehouse",
+			"depends_on": "force_warehouse_selection_on_returns",
+			"insert_after": "force_warehouse_selection_on_returns",
+		},
+	],
+	"Stock Reconciliation": [
+		{
+			"fieldname": "auto_remove_items_with_no_change",
+			"fieldtype": "Check",
+			"label": "Auto Remove Items With No Change",
+			"default": "0",
+			"insert_after": "purpose",
+		},
+		{
+			"fieldname": "update_valuation_and_qty_on_change_posting_date_and_time",
+			"fieldtype": "Check",
+			"label": "Update Valuation And Qty On Change Posting Date and Time",
+			"default": "0",
+			"depends_on": "eval:doc.set_posting_time",
+			"insert_after": "set_posting_time",
+		},
+		{
+			"fieldname": "default_warehouse",
+			"fieldtype": "Link",
+			"label": "Default Warehouse",
+			"options": "Warehouse",
+			"insert_after": "sb9",
+		},
+		{
+			"fieldname": "section_break_zg4xc",
+			"fieldtype": "Section Break",
+			"insert_after": "default_warehouse",
+		},
+		{
+			"fieldname": "scan_barcode",
+			"fieldtype": "Data",
+			"label": "Scan Barcode",
+			"options": "Barcode",
+			"insert_after": "section_break_zg4xc",
+		},
+	],
+	"Item Price": [
+		{
+			"fieldname": "margin_type",
+			"fieldtype": "Select",
+			"label": "Margin Type",
+			"options": "On Price List Rate\nOn Valuation Rate",
+			"default": "On Price List Rate",
+			"insert_after": "price_list_rate",
+		},
+		{
+			"fieldname": "margin",
+			"fieldtype": "Float",
+			"label": "Margin (%)",
+			"precision": "4",
+			"depends_on": "eval:doc.selling;",
+			"insert_after": "margin_type",
+		},
+		{
+			"fieldname": "cost",
+			"fieldtype": "Currency",
+			"label": "Cost",
+			"depends_on": "eval:doc.selling;",
+			"read_only": 1,
+			"insert_after": "margin",
+		},
+	],
+	"Delivery Trip": [
+		{
+			"fieldname": "delivery_additions_section",
+			"fieldtype": "Section Break",
+			"label": "Delivery Additions",
+			"insert_after": "optimize_route",
+		},
+		{
+			"fieldname": "delivery_trip_additions",
+			"fieldtype": "Table",
+			"label": "Delivery Trip Additions",
+			"options": "Delivery Trip Additions",
+			"insert_after": "delivery_additions_section",
+		},
+	],
+	"Item": [
+		{
+			"fieldname": "oem",
+			"fieldtype": "Link",
+			"label": "OEM",
+			"options": "OEM",
+			"insert_after": "item_group",
+		},
+	],
 }
 
 # (doctype, fieldname, property, value, property type)
 PROPERTIES = [
 	("Journal Entry", "finance_book", "read_only", 0, "Check"),
 	("Journal Entry", "remark", "allow_on_submit", 1, "Check"),
+	# Stops are not required: a trip may carry only extra items.
+	("Delivery Trip", "delivery_stops", "reqd", 0, "Check"),
+	# Purpose is a list the site can extend, each with its own account.
+	("Stock Reconciliation", "purpose", "fieldtype", "Link", "Select"),
+	("Stock Reconciliation", "purpose", "options", "Stock Reconciliation Type", "Text"),
+	("Stock Reconciliation", "purpose", "default", "Stock Reconciliation", "Text"),
+	("Stock Reconciliation Item", "current_qty", "in_list_view", 1, "Check"),
+	("Stock Reconciliation Item", "current_qty", "in_preview", 1, "Check"),
+	("Stock Reconciliation Item", "quantity_difference", "in_list_view", 1, "Check"),
+	("Stock Reconciliation Item", "quantity_difference", "in_preview", 1, "Check"),
 ]
 
 
 def setup():
+	_add_reconciliation_types()
+
 	fields = {}
 	for doctype, rows in FIELDS.items():
 		if not frappe.db.exists("DocType", doctype):
@@ -96,6 +219,14 @@ def setup():
 def _is_core_field(meta, fieldname):
 	field = meta.get_field(fieldname)
 	return bool(field and not field.get("is_custom_field"))
+
+
+def _add_reconciliation_types():
+	for purpose in ("Stock Reconciliation", "Opening Stock"):
+		if frappe.db.exists("DocType", "Stock Reconciliation Type") and not frappe.db.exists(
+			"Stock Reconciliation Type", purpose
+		):
+			frappe.get_doc({"doctype": "Stock Reconciliation Type", "purpose": purpose}).insert(ignore_permissions=True)
 
 
 def _seed_print_prefix():

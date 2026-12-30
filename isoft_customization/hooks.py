@@ -17,6 +17,8 @@ app_include_js = [
 	# Adds the "Include Barcode" filter to five ERPNext stock reports. Must load
 	# before any report script, which app_include_js does.
 	"/assets/isoft_customization/js/report_barcode_filter.js",
+	# Only the allowed warehouses on sales returns. See return_warehouses.py.
+	"/assets/isoft_customization/js/return_warehouses.js",
 	# Full-width Desk by default: seeds localStorage.container_fullwidth when it
 	# is absent, which is what flipping the two literals in toolbar.js did.
 	"/assets/isoft_customization/js/fullwidth_default.js",
@@ -71,6 +73,11 @@ override_whitelisted_methods = {
 		"isoft_customization.barcode_uom.search_for_serial_or_batch_or_barcode_number",
 	# The desk sends is_return as the string "false", which Python treats as true, so
 	# normal invoices got a stray return-account tax row (34542 / 34541). See the file.
+	# Split into an existing batch. See batch_split.py.
+	"erpnext.stock.doctype.batch.batch.split_batch": "isoft_customization.batch_split.split_batch",
+	# Difference Account from the Stock Reconciliation Type.
+	"erpnext.stock.doctype.stock_reconciliation.stock_reconciliation.get_difference_account":
+		"isoft_customization.overrides.stock_reconciliation.get_difference_account",
 	# Old address of a function that lived in core. See print_marks.py.
 	"erpnext.accounts.doctype.sales_invoice.sales_invoice.mark_as_printed":
 		"isoft_customization.print_marks.mark_as_printed",
@@ -108,6 +115,9 @@ jenv = {
 scheduler_events = {
 	# Log Settings "Clear Scheduled Job Log After". See job_log_cleanup.py.
 	"daily_long": ["isoft_customization.job_log_cleanup.clear"],
+	"cron": {
+		"30 * * * *": ["isoft_customization.item_price_margin.update_all"],
+	},
 }
 
 # bulk "Stop" action in the Material Request list view
@@ -261,6 +271,11 @@ for _doctype, _event, _handler in (
 	("Purchase Invoice", "validate", "isoft_customization.company_checks.check_company"),
 	("Sales Invoice", "validate", "isoft_customization.company_checks.check_company"),
 	("Delivery Note", "validate", "isoft_customization.company_checks.check_company"),
+	# Warehouse on sales returns. See return_warehouses.py.
+	("Delivery Note", "validate", "isoft_customization.return_warehouses.validate_return"),
+	("Sales Invoice", "validate", "isoft_customization.return_warehouses.validate_return"),
+	("Stock Settings", "validate", "isoft_customization.return_warehouses.validate_settings"),
+	("Stock Settings", "on_update", "isoft_customization.return_warehouses.clear_boot_cache"),
 	# Ledger lines of a clearing journal. See outstanding_reconciliation_mark.py.
 	("GL Entry", "before_insert", "isoft_customization.outstanding_reconciliation_mark.mark_gl_entry"),
 ):
@@ -301,7 +316,9 @@ doctype_js = {
 	"Journal Entry": "public/js/journal_entry.js",
 	"Landed Cost Voucher": "public/js/landed_cost_accounts.js",
 	# Fetch Items from Warehouse with Brand and Item Group filters. See stock_reco_fetch.py.
-	"Stock Reconciliation": "public/js/stock_reconciliation.js",
+	"Stock Reconciliation": ["public/js/stock_reconciliation.js", "public/js/stock_reconciliation_defaults.js"],
+	# Cost and margin. See item_price_margin.py.
+	"Item Price": "public/js/item_price.js",
 }
 
 # Large documents submit / cancel from the long queue instead of inside the HTTP
@@ -317,6 +334,8 @@ override_doctype_class = {
 	"Auto Email Report": "isoft_customization.overrides.auto_email_report.IsoftAutoEmailReport",
 	# Cost-only change of serialized stock, even back-dated. See serial_cost_reconciliation.py.
 	"Stock Reconciliation": "isoft_customization.overrides.stock_reconciliation.IsoftStockReconciliation",
+	# Item and serial checks after the batches are made. See overrides/stock_entry.py.
+	"Stock Entry": "isoft_customization.overrides.stock_entry.IsoftStockEntry",
 }
 
 # Stock Analytics opening-balance backport (erpnext 008f2a6b6). v13 cannot override a
@@ -333,6 +352,7 @@ before_request = [
 	"isoft_customization.invoice_reservation.apply",
 	# Stock repost backport: later transfers into an already-reposted warehouse. See overrides/stock_repost.py.
 	"isoft_customization.overrides.stock_repost.apply",
+	"isoft_customization.return_warehouses.apply",
 ]
 before_job = [
 	"isoft_customization.overrides.stock_analytics.apply",
@@ -340,6 +360,7 @@ before_job = [
 	"isoft_customization.item_group_and_brand.apply",
 	"isoft_customization.invoice_reservation.apply",
 	"isoft_customization.overrides.stock_repost.apply",
+	"isoft_customization.return_warehouses.apply",
 ]
 
 
@@ -352,6 +373,7 @@ boot_session = [
 	"isoft_customization.quotation_invoices.boot_session",
 	# ISOFT logo where ERPNext's would show. See branding.py.
 	"isoft_customization.branding.boot_session",
+	"isoft_customization.return_warehouses.boot_session",
 ]
 
 
