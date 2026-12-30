@@ -36,6 +36,10 @@ REPORTS = {
 		"erpnext.stock.report.warehouse_wise_item_balance_age_and_value.warehouse_wise_item_balance_age_and_value",
 		2, "list", 0,
 	),
+	"ISOFT Item Balance Age and Value": (
+		"isoft_customization.isoft_customization.report.isoft_item_balance_age_and_value.isoft_item_balance_age_and_value",
+		2, "list", 0,
+	),
 	"Stock Analytics": ("erpnext.stock.report.stock_analytics.stock_analytics", 5, "dict", "name"),
 	"Stock Ledger": ("erpnext.stock.report.stock_ledger.stock_ledger", 3, "dict", "item_code"),
 }

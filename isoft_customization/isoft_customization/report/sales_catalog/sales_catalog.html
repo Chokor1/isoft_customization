@@ -1,0 +1,177 @@
+<style>
+	.sales-catalog-container {
+		font-family: "Segoe UI", "Helvetica Neue", sans-serif;
+		color: #1f2937;
+		background-color: #ffffff;
+		padding: 2rem;
+		border-radius: 12px;
+		box-shadow: 0 8px 16px rgba(0, 0, 0, 0.05);
+	}
+
+	.sales-catalog-header {
+		text-align: center;
+		font-size: 2rem;
+		font-weight: 700;
+		background: linear-gradient(90deg, #0ea5e9, #38bdf8);
+		color: white;
+		padding: 1.5rem;
+		border-radius: 10px;
+		margin-bottom: 2rem;
+		letter-spacing: 0.6px;
+		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+	}
+
+	.sales-catalog-table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 1rem;
+		border-radius: 10px;
+		overflow: hidden;
+		box-shadow: 0 4px 8px rgba(0, 0, 0, 0.04);
+		background-color: #ffffff;
+	}
+
+	.sales-catalog-table thead {
+		background: linear-gradient(90deg, #0ea5e9, #38bdf8);
+		color: #ffffff;
+	}
+
+	.sales-catalog-table th,
+	.sales-catalog-table td {
+		padding: 12px 16px;
+		border: 1px solid #e5e7eb;
+		text-align: center;
+		vertical-align: middle;
+	}
+
+	.sales-catalog-table th {
+		text-transform: uppercase;
+		font-weight: 600;
+		letter-spacing: 0.5px;
+		background-color: transparent;
+	}
+
+	.sales-catalog-table tbody tr:hover {
+		background-color: #f0f9ff;
+		transition: background-color 0.2s ease;
+	}
+
+	.sales-catalog-table td:nth-child(3) {
+		max-width: 200px;
+		word-break: break-word;
+		text-align: left;
+	}
+
+	.sales-catalog-image {
+		width: 90px;
+		height: 90px;
+		object-fit: contain;
+		max-width: 90px;
+		max-height: 90px;
+		border-radius: 8px;
+		border: 1px solid #d1d5db;
+		background-color: #f9fafb;
+		display: block;
+	}
+
+	.sales-catalog-table td:nth-child(1) {
+		width: 110px;
+	}
+
+	.sales-catalog-table td:last-child {
+		font-size: 1.1rem;
+		font-weight: 700;
+		color: #0284c7;
+	}
+
+	.sales-catalog-footer {
+		margin-top: 2rem;
+		text-align: right;
+		font-size: 0.85rem;
+		color: #6b7280;
+		border-top: 1px solid #e5e7eb;
+		padding-top: 12px;
+	}
+
+	@media print {
+		@page {
+			size: A4;
+			margin: 10mm;
+		}
+
+		body {
+			background-color: #ffffff !important;
+		}
+
+		thead {
+			display: table-header-group;
+		}
+
+		tfoot {
+			display: table-footer-group;
+		}
+
+		.sales-catalog-container {
+			box-shadow: none;
+		}
+
+		.sales-catalog-image {
+		width: 90px !important;
+		height: 90px !important;
+		object-fit: contain !important;
+		}
+	}
+</style>
+
+
+<div class="sales-catalog-container">
+	<div class="sales-catalog-header">
+		Sales Catalog
+	</div>
+
+	<table class="sales-catalog-table">
+		<thead>
+			<tr>
+				<th>{%= __("Image") %}</th>
+				<th>{%= __("Item Code") %}</th>
+				<th>{%= __("Item Name") %}</th>
+				{% if (filters.show_brand_in_print) { %}
+				<th>{%= __("Brand") %}</th>
+				{% } %}
+				{% if (filters.show_item_group_in_print) { %}
+				<th>{%= __("Item Group") %}</th>
+				{% } %}
+				{% if (filters.show_brand_in_print) { %}
+				<th>{%= __("Unit") %}</th>
+				{% } %}
+				<th>{%= __("Price") %}</th>
+			</tr>
+		</thead>
+		<tbody>
+			{% for (var i = 0, l = data.length; i < l; i++) { %} <tr>
+				<td>
+					{% if (data[i].image) { %}
+					<img src="{%= data[i].image %}" class="sales-catalog-image">
+					{% } else { %}
+					<!-- No image -->
+					{% } %}
+				</td>
+				<td>{%= data[i].item_code %}</td>
+				<td>{%= data[i].item_name %}</td>
+				{% if (filters.show_brand_in_print) { %}
+				<td>{%= data[i].brand || "" %}</td>
+				{% } %}
+				{% if (filters.show_item_group_in_print) { %}
+				<td>{%= data[i].item_group %}</td>
+				{% } %}
+				{% if (filters.show_brand_in_print) { %}
+				<td>{%= data[i].stock_uom %}</td>
+				{% } %}
+				<td>
+					{%= format_currency(data[i].price, filters.currency || frappe.defaults.get_default("currency")) %}
+				</td>
+				</tr>
+				{% } %}
+		</tbody>
+	</table>
+</div>

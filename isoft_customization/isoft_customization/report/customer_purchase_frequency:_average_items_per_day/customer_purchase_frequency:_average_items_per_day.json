@@ -1,0 +1,107 @@
+{
+ "add_total_row": 0,
+ "columns": [
+  {
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "label": "Item",
+   "options": "Item",
+   "width": 0
+  },
+  {
+   "fieldname": "average",
+   "fieldtype": "Float",
+   "label": "Average",
+   "width": 0
+  },
+  {
+   "fieldname": "last_invoice_qty",
+   "fieldtype": "Int",
+   "label": "Last Invoice Qty",
+   "width": 0
+  },
+  {
+   "fieldname": "last_invoice_date",
+   "fieldtype": "Date",
+   "label": "Last Invoice Date",
+   "width": 0
+  }
+ ],
+ "creation": "2025-01-03 14:06:40.381211",
+ "disable_prepared_report": 0,
+ "disabled": 0,
+ "docstatus": 0,
+ "doctype": "Report",
+ "filters": [
+  {
+   "fieldname": "customer",
+   "fieldtype": "Link",
+   "label": "Customer",
+   "mandatory": 1,
+   "options": "Customer",
+   "wildcard_filter": 0
+  },
+  {
+   "fieldname": "from_date",
+   "fieldtype": "Date",
+   "label": "From Date",
+   "mandatory": 1,
+   "wildcard_filter": 0
+  },
+  {
+   "fieldname": "to_date",
+   "fieldtype": "Date",
+   "label": "To Date",
+   "mandatory": 1,
+   "wildcard_filter": 0
+  },
+  {
+   "fieldname": "per_days_number",
+   "fieldtype": "Int",
+   "label": "Per Days Number",
+   "mandatory": 1,
+   "wildcard_filter": 0
+  }
+ ],
+ "idx": 0,
+ "is_standard": "Yes",
+ "modified": "2026-12-30 14:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "ISOFT Customization",
+ "name": "Customer Purchase Frequency: Average Items Per Day",
+ "owner": "Administrator",
+ "prepared_report": 0,
+ "query": "SELECT `item_code`,\n(SUM(`qty`)*%(per_days_number)s)/\nDATEDIFF(%(to_date)s, %(from_date)s) AS `average`,\n(SELECT `ssi2`.`qty` FROM `tabSales Invoice Item` AS `ssi2`\nWHERE EXISTS (\nSELECT * FROM `tabSales Invoice` WHERE `tabSales Invoice`.`name` = `ssi2`.`parent` AND `tabSales Invoice`.`customer` = %(customer)s\nAND `tabSales Invoice`.`docstatus` = 1 AND `tabSales Invoice`.`posting_date` BETWEEN %(from_date)s AND %(to_date)s\n)\nAND `ssi2`.`item_code` = `tabSales Invoice Item`.`item_code`\nORDER BY `creation` DESC LIMIT 1) as `last_invoice_qty`,\n(SELECT `posting_date` FROM `tabSales Invoice` WHERE `tabSales Invoice`.`name` = `tabSales Invoice Item`.`parent` ORDER BY `creation` DESC LIMIT 1) AS `last_invoice_date`\nFROM `tabSales Invoice Item` WHERE \nEXISTS (SELECT * FROM `tabSales Invoice` WHERE `tabSales Invoice`.`name` = `tabSales Invoice Item`.`parent` AND `tabSales Invoice`.`customer` = %(customer)s\nAND `tabSales Invoice`.`docstatus` = 1 AND `tabSales Invoice`.`posting_date` BETWEEN %(from_date)s AND %(to_date)s\n)\nGROUP BY `item_code`",
+ "ref_doctype": "Customer",
+ "report_name": "Customer Purchase Frequency: Average Items Per Day",
+ "report_type": "Query Report",
+ "roles": [
+  {
+   "role": "Accounts User"
+  },
+  {
+   "role": "Stock Manager"
+  },
+  {
+   "role": "Sales User"
+  },
+  {
+   "role": "Accounts Manager"
+  },
+  {
+   "role": "Sales Manager"
+  },
+  {
+   "role": "Sales Master Manager"
+  },
+  {
+   "role": "Sales"
+  },
+  {
+   "role": "Customized Accounts"
+  },
+  {
+   "role": "Assistant Stock Manager"
+  }
+ ]
+}

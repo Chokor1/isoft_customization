@@ -361,6 +361,8 @@ boot_session = [
 after_migrate = [
 	# Fields that were edits inside frappe / erpnext. First: later steps place fields after them.
 	"isoft_customization.core_fields.setup",
+	# ERPNext's own Home, Accounting and charts back in place of our copies.
+	"isoft_customization.core_records.restore",
 	"isoft_customization.translations_override.sync_translations",
 	# Selling Settings "Document Reasons" switches and the reason fields they fill.
 	"isoft_customization.document_reasons.setup_custom_fields",

@@ -17,6 +17,7 @@
 		'Stock Balance',
 		'Stock Projected Qty',
 		'Warehouse wise Item Balance Age and Value',
+		'ISOFT Item Balance Age and Value',
 		'Stock Analytics',
 		'Stock Ledger',
 	];
