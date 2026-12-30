@@ -43,10 +43,34 @@ FIELDS = {
 			"read_only": 1,
 		},
 	],
+	"Journal Entry": [
+		{
+			"fieldname": "is_invoice_outstanding_reconciliation",
+			"fieldtype": "Check",
+			"label": "Is Invoice Outstanding Reconciliation",
+			"default": "0",
+			"depends_on": "eval:doc.is_invoice_outstanding_reconciliation",
+			"insert_after": "voucher_type",
+			"read_only": 1,
+		},
+	],
+	"GL Entry": [
+		{
+			"fieldname": "is_outstanding_reconciliation",
+			"fieldtype": "Select",
+			"label": "Is Outstanding Reconciliation",
+			"options": "No\nYes",
+			"default": "No",
+			"insert_after": "is_cancelled",
+		},
+	],
 }
 
 # (doctype, fieldname, property, value, property type)
-PROPERTIES = []
+PROPERTIES = [
+	("Journal Entry", "finance_book", "read_only", 0, "Check"),
+	("Journal Entry", "remark", "allow_on_submit", 1, "Check"),
+]
 
 
 def setup():

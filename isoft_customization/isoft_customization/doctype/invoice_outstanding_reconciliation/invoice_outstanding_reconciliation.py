@@ -1,7 +1,6 @@
 from frappe.model.document import Document
 import frappe
-from frappe.utils import flt, nowdate
-from erpnext.accounts.utils import get_outstanding_invoices_by_outstanding_amount  # Make sure this exists
+from frappe.utils import flt, getdate, nowdate
 
 class InvoiceOutstandingReconciliation(Document):
     @frappe.whitelist()
@@ -74,16 +73,30 @@ class InvoiceOutstandingReconciliation(Document):
 
     @frappe.whitelist()
     def get_invoice_entries(self):
-        condition = " and company = '{0}' ".format(self.company)
+        self.add_invoice_entries(self.get_open_invoices())
 
+    def get_open_invoices(self):
+        doctype, party_field = {
+            "Customer": ("Sales Invoice", "customer"),
+        }.get(self.party_type, ("Purchase Invoice", "supplier"))
+
+        filters = {party_field: self.party, "company": self.company, "docstatus": 1, "outstanding_amount": ("!=", 0)}
         if self.get("cost_center"):
-            condition += " and cost_center = '{0}' ".format(self.cost_center)
+            filters["cost_center"] = self.cost_center
 
-        non_reconciled_invoices = get_outstanding_invoices_by_outstanding_amount(
-            self.party_type, self.party, self.receivable_payable_account, self.company, condition=condition
+        precision = frappe.get_precision("Sales Invoice", "outstanding_amount") or 2
+        invoices = frappe.get_all(
+            doctype,
+            filters=filters,
+            fields=["name as voucher_no", "posting_date", "due_date", "outstanding_amount", "currency"],
         )
+        for row in invoices:
+            row.voucher_type = doctype
+            row.outstanding_amount = row.invoice_amount = flt(row.outstanding_amount, precision)
 
-        self.add_invoice_entries(non_reconciled_invoices)
+        return sorted(
+            (row for row in invoices if row.outstanding_amount), key=lambda row: row.due_date or getdate(nowdate())
+        )
 
     def add_invoice_entries(self, non_reconciled_invoices):
         self.set("invoices", [])

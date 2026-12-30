@@ -250,6 +250,24 @@ doc_events = {
 	},
 }
 
+# Checks added to whatever each document already runs above.
+# Frozen posting date and "belongs to this company", on save. See company_checks.py.
+for _doctype, _event, _handler in (
+	("Sales Invoice", "before_validate", "isoft_customization.company_checks.check_pos_profile"),
+	("Journal Entry", "validate", "isoft_customization.company_checks.check_frozen_date"),
+	("Payment Entry", "validate", "isoft_customization.company_checks.check_frozen_date"),
+	("Purchase Invoice", "validate", "isoft_customization.company_checks.check_frozen_date"),
+	("Sales Invoice", "validate", "isoft_customization.company_checks.check_frozen_date"),
+	("Purchase Invoice", "validate", "isoft_customization.company_checks.check_company"),
+	("Sales Invoice", "validate", "isoft_customization.company_checks.check_company"),
+	("Delivery Note", "validate", "isoft_customization.company_checks.check_company"),
+	# Ledger lines of a clearing journal. See outstanding_reconciliation_mark.py.
+	("GL Entry", "before_insert", "isoft_customization.outstanding_reconciliation_mark.mark_gl_entry"),
+):
+	_events = doc_events.setdefault(_doctype, {})
+	_handlers = _events.get(_event) or []
+	_events[_event] = ([_handlers] if isinstance(_handlers, str) else _handlers) + [_handler]
+
 # Total Lines / Total Quantity beside the Scan Barcode box, added to whatever each
 # document already runs above. Second event: Update Items on submitted orders.
 # Same list as DOCTYPES in scan_totals.py.
@@ -280,6 +298,8 @@ doctype_js = {
 	"Stock Entry": "public/js/stock_entry.js",
 	"Stock Entry Type": "public/js/stock_entry_type.js",
 	"Pricing Rule": "public/js/pricing_rule.js",
+	"Journal Entry": "public/js/journal_entry.js",
+	"Landed Cost Voucher": "public/js/landed_cost_accounts.js",
 	# Fetch Items from Warehouse with Brand and Item Group filters. See stock_reco_fetch.py.
 	"Stock Reconciliation": "public/js/stock_reconciliation.js",
 }
@@ -413,6 +433,9 @@ for _doctype in ("Sales Invoice", "Purchase Invoice"):
 	elif _js not in _current:
 		_current.append(_js)
 
+if isinstance(doctype_js["Stock Entry"], str):
+	doctype_js["Stock Entry"] = [doctype_js["Stock Entry"]]
+doctype_js["Stock Entry"].append("public/js/landed_cost_accounts.js")
 # "Rebuild Ledger" on an invoice without ledger entries. See ledger_repair.py.
 doctype_js["Sales Invoice"].append("public/js/ledger_repair.js")
 
