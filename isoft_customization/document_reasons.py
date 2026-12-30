@@ -66,7 +66,7 @@ def get_custom_fields():
 				"fieldname": "isoft_document_reasons_section",
 				"fieldtype": "Section Break",
 				"label": "Document Reasons",
-				"insert_after": "credit_note_auto_naming_angola",
+				"insert_after": "allow_sales_order_creation_for_expired_quotation",
 			},
 			{
 				"fieldname": CANCEL_FLAG,

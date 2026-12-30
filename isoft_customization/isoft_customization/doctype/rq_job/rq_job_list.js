@@ -14,8 +14,9 @@ frappe.listview_settings["RQ Job"] = {
 			__("Actions")
 		);
 
-		frappe.xcall("frappe.utils.scheduler.get_scheduler_status").then(({ status }) => {
-			if (status === "active") {
+		// Standard Frappe answers [translated label, colour]; the colour is the stable part.
+		frappe.xcall("frappe.core.page.background_jobs.background_jobs.get_scheduler_status").then(([, colour]) => {
+			if (colour === "green") {
 				listview.page.set_indicator(__("Scheduler: Active"), "green");
 			} else {
 				listview.page.set_indicator(__("Scheduler: Inactive"), "red");
