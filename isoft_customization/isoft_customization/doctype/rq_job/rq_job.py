@@ -17,7 +17,7 @@ from frappe.model.document import Document
 from frappe.utils import (
 	cint,
 	compare,
-	convert_utc_to_system_timezone,
+	convert_utc_to_timezone,
 	create_batch,
 	make_filter_dict,
 )
@@ -27,6 +27,11 @@ from isoft_customization.queues import get_queues
 
 QUEUES = ["default", "long", "short"]
 JOB_STATUSES = ["queued", "started", "failed", "finished", "deferred", "scheduled", "canceled"]
+
+
+def convert_utc_to_system_timezone(utc_timestamp):
+	"""v15 has this in frappe.utils; v13 does not."""
+	return convert_utc_to_timezone(utc_timestamp, frappe.db.get_single_value("System Settings", "time_zone") or "Africa/Luanda")
 
 
 def check_permissions(method):

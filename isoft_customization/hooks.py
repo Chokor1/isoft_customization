@@ -71,6 +71,9 @@ override_whitelisted_methods = {
 		"isoft_customization.barcode_uom.search_for_serial_or_batch_or_barcode_number",
 	# The desk sends is_return as the string "false", which Python treats as true, so
 	# normal invoices got a stray return-account tax row (34542 / 34541). See the file.
+	# Old address of a function that lived in core. See print_marks.py.
+	"erpnext.accounts.doctype.sales_invoice.sales_invoice.mark_as_printed":
+		"isoft_customization.print_marks.mark_as_printed",
 	"erpnext.stock.get_item_details.get_item_tax_map":
 		"isoft_customization.overrides.item_tax_map.get_item_tax_map",
 }
@@ -87,6 +90,26 @@ app_include_css = [
 # erpnext sorts after this app in sites/apps.txt.
 update_website_context = ["isoft_customization.branding.update_website_context"]
 
+# DataTables on every website page: web pages such as stock-tool are built on it.
+web_include_js = [
+	"/assets/isoft_customization/lib/jquery.dataTables.min.js",
+	"/assets/isoft_customization/lib/dataTables.bootstrap5.min.js",
+]
+web_include_css = ["/assets/isoft_customization/lib/dataTables.bootstrap5.min.css"]
+
+# Called by name inside the Sales Invoice print formats. See print_marks.py.
+jenv = {
+	"methods": [
+		"getsumreturned:isoft_customization.print_marks.getsumreturned",
+		"mark_as_printed:isoft_customization.print_marks.mark_as_printed",
+	]
+}
+
+scheduler_events = {
+	# Log Settings "Clear Scheduled Job Log After". See job_log_cleanup.py.
+	"daily_long": ["isoft_customization.job_log_cleanup.clear"],
+}
+
 # bulk "Stop" action in the Material Request list view
 doctype_list_js = {"Material Request": "public/js/material_request_list.js"}
 
@@ -102,7 +125,12 @@ doc_events = {
 	"*": {
 		"before_naming": "isoft_customization.isoft_customization.doctype.isoft_naming_series_settings.isoft_naming_series_settings.apply_company_naming_series",
 	},
+	# First password of a new user: random and shown once, never a fixed one. See new_user.py.
+	"User": {
+		"after_insert": "isoft_customization.new_user.after_insert",
+	},
 	"Sales Invoice": {
+		"before_insert": "isoft_customization.print_marks.reset_on_insert",
 		# Keep Delivery Note prices, per Selling Settings. See linked_document_prices.py.
 		# Tax Id from the Customer when a document made from a Quotation arrives
 		# without one (the quotation's tax_id is no_copy). See party_tax_id.py.
@@ -302,6 +330,8 @@ boot_session = [
 	"isoft_customization.linked_document_prices.boot_session",
 	# Selling Settings "Several Sales Invoices from One Quotation". See quotation_invoices.py.
 	"isoft_customization.quotation_invoices.boot_session",
+	# ISOFT logo where ERPNext's would show. See branding.py.
+	"isoft_customization.branding.boot_session",
 ]
 
 
@@ -309,6 +339,8 @@ boot_session = [
 # the source of truth; this only guarantees it beats erpnext's catalogue, which
 # sorts after this app in sites/apps.txt. See translations_override.py.
 after_migrate = [
+	# Fields that were edits inside frappe / erpnext. First: later steps place fields after them.
+	"isoft_customization.core_fields.setup",
 	"isoft_customization.translations_override.sync_translations",
 	# Selling Settings "Document Reasons" switches and the reason fields they fill.
 	"isoft_customization.document_reasons.setup_custom_fields",
@@ -380,6 +412,9 @@ for _doctype in ("Sales Invoice", "Purchase Invoice"):
 		doctype_js[_doctype] = [_current, _js]
 	elif _js not in _current:
 		_current.append(_js)
+
+# "Rebuild Ledger" on an invoice without ledger entries. See ledger_repair.py.
+doctype_js["Sales Invoice"].append("public/js/ledger_repair.js")
 
 # Desk forms show the multi-buy result while editing (see public/js/multi_buy.js).
 for _doctype in ("Quotation", "Sales Order", "Delivery Note", "Sales Invoice"):
