@@ -3,8 +3,8 @@
 Two switches on Selling Settings, both off by default:
 
 * Require Reason on Cancel -- Quotation, Sales Order, Delivery Note and Sales Invoice
-  cannot be cancelled without a `cancellation_reason`. Sales Invoice already has that
-  field in the ERPNext fork; the other three get it as a read-only Custom Field.
+  cannot be cancelled without a `cancellation_reason`. On Sales Invoice users may also
+  write it themselves; on the other three it is read-only.
 * Require Reason on Credit Note Submit -- a Sales Invoice with is_return = 1 cannot be
   submitted without `return_reason`. saft_xml submits returns from before_save rather
   than through submit(), so this is armed from before_save as well as before_submit.
@@ -93,11 +93,21 @@ def get_custom_fields():
 				"no_copy": 1,
 				"translatable": 0,
 			},
+			{
+				"fieldname": "cancellation_reason",
+				"fieldtype": "Small Text",
+				"label": "Cancellation Reason",
+				"insert_after": "against_income_account",
+				"allow_on_submit": 1,
+				# An amendment must not inherit the reason its cancelled original was given.
+				"no_copy": 1,
+				"translatable": 0,
+			},
 		],
 	}
 	for doctype in CANCEL_REASON_DOCTYPES:
 		if doctype == "Sales Invoice":
-			continue  # standard field in the ERPNext fork
+			continue  # above
 		fields[doctype] = [
 			{
 				"fieldname": "cancellation_reason",
@@ -117,6 +127,10 @@ def get_custom_fields():
 def setup_custom_fields():
 	"""Idempotent; runs from after_migrate."""
 	fields = get_custom_fields()
+	core = frappe.get_meta("Sales Invoice", cached=False).get_field("cancellation_reason")
+	if core and not core.get("is_custom_field"):
+		# This server still has the older ERPNext copy, with the field in its own file.
+		fields["Sales Invoice"] = [f for f in fields["Sales Invoice"] if f["fieldname"] != "cancellation_reason"]
 	missing = {
 		doctype
 		for doctype, rows in fields.items()
@@ -124,16 +138,6 @@ def setup_custom_fields():
 		if not frappe.db.exists("Custom Field", {"dt": doctype, "fieldname": row["fieldname"]})
 	}
 	create_custom_fields(fields, update=True)
-
-	# An amendment must not inherit the reason its cancelled original was given.
-	if not frappe.db.exists(
-		"Property Setter",
-		{"doc_type": "Sales Invoice", "field_name": "cancellation_reason", "property": "no_copy", "value": "1"},
-	):
-		make_property_setter(
-			"Sales Invoice", "cancellation_reason", "no_copy", 1, "Check", validate_fields_for_doctype=False
-		)
-		missing.add("Sales Invoice")
 
 	# Browsers cache form meta in localStorage keyed on DocType.modified, which adding a
 	# Custom Field does not touch; without this the new fields never show up.

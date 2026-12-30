@@ -68,6 +68,12 @@ app_include_js = [
 	# First save of a Print Format after opening it stored the original HTML: a meta load
 	# swapped the open document for a copy. Open forms keep their document. See the file.
 	"/assets/isoft_customization/js/open_form_doc_guard.js",
+	# Helper: change a window ERPNext builds in its own code. Used by move_stock.js and item.js.
+	"/assets/isoft_customization/js/dialog_fields.js",
+	# Unit in the Move Stock window. See move_stock.py.
+	"/assets/isoft_customization/js/move_stock.js",
+	# Payment term with a discount date but no discount.
+	"/assets/isoft_customization/js/payment_schedule_discount.js",
 ]
 
 # Scan Barcode lookup also returns the barcode's UOM (Item Barcode.posa_uom); every
@@ -86,6 +92,9 @@ override_whitelisted_methods = {
 	# Invoice made from a quotation keeps the link to it. See quotation_invoices.py.
 	"erpnext.selling.doctype.quotation.quotation.make_sales_invoice":
 		"isoft_customization.quotation_invoices.make_sales_invoice",
+	# Unit in the Move Stock window. See move_stock.py.
+	"erpnext.stock.doctype.stock_entry.stock_entry_utils.make_stock_entry":
+		"isoft_customization.move_stock.make_stock_entry",
 }
 
 app_include_css = [
@@ -287,6 +296,19 @@ for _doctype, _event, _handler in (
 	("Stock Settings", "on_update", "isoft_customization.return_warehouses.clear_boot_cache"),
 	# Ledger lines of a clearing journal. See outstanding_reconciliation_mark.py.
 	("GL Entry", "before_insert", "isoft_customization.outstanding_reconciliation_mark.mark_gl_entry"),
+	# Own account and one NIF per customer / supplier. See party_accounts.py.
+	("Customer", "before_validate", "isoft_customization.party_accounts.strip_tax_id"),
+	("Supplier", "before_validate", "isoft_customization.party_accounts.strip_tax_id"),
+	("Customer", "validate", "isoft_customization.party_accounts.validate_party"),
+	("Supplier", "validate", "isoft_customization.party_accounts.validate_party"),
+	("Sales Invoice", "validate", "isoft_customization.party_accounts.validate_sales_invoice"),
+	("Purchase Invoice", "validate", "isoft_customization.party_accounts.validate_purchase_invoice"),
+	# Supplier of a landed cost booked on that supplier's own account.
+	("GL Entry", "before_validate", "isoft_customization.party_accounts.fill_supplier"),
+	# Every attribute on a new variant. See item_variants.py.
+	("Item", "validate", "isoft_customization.item_variants.validate_item"),
+	# Second currency of the stock value. See overrides/stock_second_currency.py.
+	("Stock Settings", "validate", "isoft_customization.overrides.stock_second_currency.validate_settings"),
 ):
 	_events = doc_events.setdefault(_doctype, {})
 	_handlers = _events.get(_event) or []
@@ -328,6 +350,8 @@ doctype_js = {
 	"Stock Reconciliation": ["public/js/stock_reconciliation.js", "public/js/stock_reconciliation_defaults.js"],
 	# Cost and margin. See item_price_margin.py.
 	"Item Price": "public/js/item_price.js",
+	# Create Variant window. See item_variants.py.
+	"Item": "public/js/item.js",
 }
 
 # Large documents submit / cancel from the long queue instead of inside the HTTP
@@ -347,7 +371,25 @@ override_doctype_class = {
 	"Quotation": "isoft_customization.overrides.quotation.IsoftQuotation",
 	# Item and serial checks after the batches are made. See overrides/stock_entry.py.
 	"Stock Entry": "isoft_customization.overrides.stock_entry.IsoftStockEntry",
+	# Prefix that is a complete series. See overrides/document_naming_rule.py.
+	"Document Naming Rule": "isoft_customization.overrides.document_naming_rule.IsoftDocumentNamingRule",
 }
+
+# Changes to ERPNext / Frappe functions v13 has no hook for, one topic per file. They go
+# through patching.wrap, so running them on every request and job costs nothing.
+_RUNTIME_PATCHES = [
+	"isoft_customization.account_names.apply",
+	"isoft_customization.account_currency.apply",
+	"isoft_customization.invoice_outstanding.apply",
+	"isoft_customization.payment_rules.apply",
+	"isoft_customization.pricing_rule_filters.apply",
+	"isoft_customization.item_variants.apply",
+	"isoft_customization.delivery_note_billing.apply",
+	"isoft_customization.overrides.stock_lifo.apply",
+	"isoft_customization.overrides.stock_second_currency.apply",
+	"isoft_customization.data_import_rules.apply",
+	"isoft_customization.backup_access.apply",
+]
 
 # Stock Analytics opening-balance backport (erpnext 008f2a6b6). v13 cannot override a
 # report's functions, so they are reassigned at runtime: before_request covers report
@@ -367,7 +409,7 @@ before_request = [
 	# Prices, serials and quantities on returns. See sales_return_rules.py.
 	"isoft_customization.sales_return_rules.apply",
 	"isoft_customization.credit_limit.apply",
-]
+] + _RUNTIME_PATCHES
 before_job = [
 	"isoft_customization.overrides.stock_analytics.apply",
 	"isoft_customization.reorder_draft.apply",
@@ -378,7 +420,7 @@ before_job = [
 	# Prices, serials and quantities on returns. See sales_return_rules.py.
 	"isoft_customization.sales_return_rules.apply",
 	"isoft_customization.credit_limit.apply",
-]
+] + _RUNTIME_PATCHES
 
 
 # Ships the company-wise naming series map to the desk (see company_naming_series.js).
@@ -398,11 +440,17 @@ boot_session = [
 # Seed the Portuguese overrides as Translation records. The CSV in translations/ is
 # the source of truth; this only guarantees it beats erpnext's catalogue, which
 # sorts after this app in sites/apps.txt. See translations_override.py.
+# Column types and indexes, before the migrate compares the tables. See core_fields.py.
+before_migrate = ["isoft_customization.core_fields.before_migrate"]
+
 after_migrate = [
 	# Fields that were edits inside frappe / erpnext. First: later steps place fields after them.
 	"isoft_customization.core_fields.setup",
 	# ERPNext's own Home, Accounting and charts back in place of our copies.
 	"isoft_customization.core_records.restore",
+	"isoft_customization.core_records.disable_notifications",
+	"isoft_customization.core_records.keep_isoft_print_style",
+	"isoft_customization.core_records.remove_porters",
 	"isoft_customization.translations_override.sync_translations",
 	# Selling Settings "Document Reasons" switches and the reason fields they fill.
 	"isoft_customization.document_reasons.setup_custom_fields",

@@ -1,4 +1,6 @@
-"""Puts back the ERPNext pages and charts our copies had replaced.
+"""Records ERPNext and Frappe ship that ISOFT handles its own way.
+
+Puts back the ERPNext pages and charts our copies had replaced.
 
 A migrate never overwrites a newer record with an older file, so once ERPNext's own files
 are restored, the changed Home and Accounting pages would still stay in the database.
@@ -71,3 +73,55 @@ def _shipped(module_path, folder, name):
 def _delete(doctype, name):
 	if frappe.db.get_value(doctype, name, "is_standard"):
 		frappe.delete_doc(doctype, name, force=True, ignore_permissions=True)
+
+
+# ERPNext e-mails ISOFT keeps off: (module, folder and file name, record name)
+QUIET_NOTIFICATIONS = (
+	("Accounts", "notification_for_new_fiscal_year", "Notification for new fiscal year"),
+	("HR", "training_feedback", "Training Feedback"),
+	("HR", "training_scheduled", "Training Scheduled"),
+	("Manufacturing", "material_request_receipt_notification", "Material Request Receipt Notification"),
+	("Payroll", "retention_bonus", "Retention Bonus"),
+)
+
+
+def disable_notifications():
+	"""Off when they first arrive on a site. One that was saved since then is left as it is."""
+	for module, file_name, name in QUIET_NOTIFICATIONS:
+		record = frappe.db.get_value("Notification", name, ["enabled", "modified"], as_dict=True)
+		if not record or not record.enabled:
+			continue
+		path = os.path.join(frappe.get_module_path(module), "notification", file_name, file_name + ".json")
+		if not os.path.exists(path):
+			continue
+		with open(path) as f:
+			shipped = json.load(f).get("modified")
+		if frappe.utils.get_datetime(shipped) == record.modified:
+			frappe.db.set_value("Notification", name, "enabled", 0)
+			frappe.cache().hdel("notifications", frappe.db.get_value("Notification", name, "document_type"))
+
+
+def keep_isoft_print_style():
+	"""The print style "ISOFT" was a file inside Frappe.
+
+	Where it is the selected style it stays, as the site's own record. Elsewhere it goes.
+	"""
+	name = "ISOFT"
+	if not frappe.db.get_value("Print Style", name, "standard") or os.path.exists(
+		os.path.join(frappe.get_module_path("Printing"), "print_style", "isoft", "isoft.json")
+	):
+		return
+	frappe.db.set_value("Print Style", name, "standard", 0)
+	if frappe.db.get_single_value("Print Settings", "print_style") != name:
+		frappe.delete_doc("Print Style", name, ignore_permissions=True)
+
+
+def remove_porters():
+	"""The empty "Porters" table that was on Stock Entry and Delivery Note."""
+	if (
+		not frappe.db.exists("DocType", "Porters")
+		or os.path.exists(os.path.join(frappe.get_module_path("Stock"), "doctype", "porters", "porters.json"))
+		or (frappe.db.table_exists("Porters") and frappe.db.count("Porters"))
+	):
+		return
+	frappe.delete_doc("DocType", "Porters", force=True, ignore_permissions=True)

@@ -33,6 +33,14 @@ FIELDS = {
 	],
 	"Quotation": [
 		{
+			"fieldname": "transaction_time",
+			"fieldtype": "Time",
+			"label": "Time",
+			"default": "Now",
+			"insert_after": "transaction_date",
+			"reqd": 1,
+		},
+		{
 			"fieldname": "additional_item_details",
 			"fieldtype": "Check",
 			"label": "Additional Item Details",
@@ -134,6 +142,163 @@ FIELDS = {
 			"options": "Allowed Return Warehouse",
 			"depends_on": "force_warehouse_selection_on_returns",
 			"insert_after": "force_warehouse_selection_on_returns",
+		},
+		# See delivery_note_billing.py.
+		{
+			"fieldname": "delivery_note_per_billed_by",
+			"fieldtype": "Select",
+			"label": "Delivery Note Per Billed By",
+			"description": "How the billed percentage of a Delivery Note is worked out: by invoiced amount (ERPNext's own way) or by invoiced quantity.",
+			"options": "Amount\nQty",
+			"default": "Amount",
+			"insert_after": "clean_description_html",
+		},
+		# See overrides/stock_second_currency.py.
+		{
+			"fieldname": "stock_ledger_setting_section",
+			"fieldtype": "Section Break",
+			"label": "Stock Ledger Setting",
+			"insert_after": "stock_auth_role",
+		},
+		{
+			"fieldname": "enable_foreign_currency",
+			"fieldtype": "Check",
+			"label": "Enable Foreign Currency",
+			"description": "Keeps the stock value in a second currency too, at the exchange rate of each purchase.",
+			"default": "0",
+			"insert_after": "stock_ledger_setting_section",
+		},
+		{
+			"fieldname": "foreign_currency",
+			"fieldtype": "Link",
+			"label": "Foreign Currency",
+			"options": "Currency",
+			"depends_on": "eval:doc.enable_foreign_currency",
+			"mandatory_depends_on": "eval:doc.enable_foreign_currency",
+			"insert_after": "enable_foreign_currency",
+		},
+		{
+			"fieldname": "backup_exchange_rate",
+			"fieldtype": "Float",
+			"label": "Backup Exchange Rate",
+			"description": "Used when there is no Currency Exchange record.",
+			"depends_on": "eval:doc.enable_foreign_currency",
+			"mandatory_depends_on": "eval:doc.enable_foreign_currency",
+			"insert_after": "foreign_currency",
+		},
+	],
+	"Stock Ledger Entry": [
+		{
+			"fieldname": "foreign_stock_queue",
+			"fieldtype": "Text",
+			"label": "Foreign Stock Queue",
+			"insert_after": "to_rename",
+			"read_only": 1,
+		},
+		{
+			"fieldname": "foreign_valuation_rate",
+			"fieldtype": "Float",
+			"label": "Foreign Valuation Rate",
+			"insert_after": "foreign_stock_queue",
+			"read_only": 1,
+		},
+	],
+	"Delivery Note Item": [
+		{
+			"fieldname": "billed_qty",
+			"fieldtype": "Float",
+			"label": "Billed Qty",
+			"insert_after": "billed_amt",
+			"no_copy": 1,
+			"read_only": 1,
+		},
+	],
+	"Stock Entry": [
+		{
+			"fieldname": "transporter_info",
+			"fieldtype": "Section Break",
+			"label": "Transporter Info",
+			"collapsible": 1,
+			"depends_on": "eval:doc.stock_entry_type == \"Material Transfer\";",
+			"insert_after": "total_additional_costs",
+		},
+		{
+			"fieldname": "driver",
+			"fieldtype": "Link",
+			"label": "Driver",
+			"options": "Driver",
+			"insert_after": "transporter_info",
+		},
+		{
+			"fieldname": "vehicle",
+			"fieldtype": "Link",
+			"label": "Vehicle",
+			"options": "Vehicle",
+			"insert_after": "driver",
+		},
+	],
+	# See account_names.py.
+	"Company": [
+		{
+			"fieldname": "add_abbr_to_account_name",
+			"fieldtype": "Check",
+			"label": "Add Abbr to Account Name",
+			"default": "1",
+			"bold": 1,
+			"insert_after": "default_settings",
+		},
+	],
+	# See party_accounts.py.
+	"Accounts Settings": [
+		{
+			"fieldname": "party_account_setting_section",
+			"fieldtype": "Section Break",
+			"label": "Party Account Setting",
+			"collapsible": 1,
+			"insert_after": "use_custom_cash_flow",
+		},
+		{
+			"fieldname": "enable_party_account_validation",
+			"fieldtype": "Check",
+			"label": "Enable Party Account Validation",
+			"description": "Invoices only take an account listed on the customer or supplier, and an account already used cannot be taken off that list.",
+			"default": "1",
+			"insert_after": "party_account_setting_section",
+		},
+		{
+			"fieldname": "unique_tax_id",
+			"fieldtype": "Check",
+			"label": "Unique Tax ID",
+			"default": "1",
+			"insert_after": "enable_party_account_validation",
+		},
+		{
+			"fieldname": "skip_default_tax_id",
+			"fieldtype": "Data",
+			"label": "Skip Default Tax ID",
+			"description": "A Tax ID many customers may share, for example 999999999.",
+			"depends_on": "eval:doc.unique_tax_id",
+			"insert_after": "unique_tax_id",
+		},
+	],
+	"Bank Account": [
+		{
+			"fieldname": "show_in_print_format",
+			"fieldtype": "Check",
+			"label": "Show In Print Format",
+			"default": "0",
+			"depends_on": "eval:doc.is_company_account",
+			"insert_after": "is_company_account",
+		},
+	],
+	# See payment_rules.py.
+	"Payment Entry": [
+		{
+			"fieldname": "is_advance",
+			"fieldtype": "Check",
+			"label": "Is Advance",
+			"default": "0",
+			"insert_after": "payment_order_status",
 		},
 	],
 	"Stock Reconciliation": [
@@ -245,6 +410,43 @@ PROPERTIES = [
 	("Stock Reconciliation Item", "quantity_difference", "in_preview", 1, "Check"),
 ]
 
+# Same shape. The site's own choice wins: where someone already set the property in Customize
+# Form it is left alone, as it was while these were edits in the ERPNext files.
+DEFAULTS = [
+	# Customer receipts name an invoice, unless they are an advance.
+	(
+		"Payment Entry", "references", "mandatory_depends_on",
+		'eval:!doc.is_advance && doc.payment_type === "Receive"', "Code",
+	),
+	("Bank Account", "iban", "mandatory_depends_on", "eval:doc.show_in_print_format", "Code"),
+	# A copied invoice can be received again.
+	("Purchase Invoice Item", "received_qty", "no_copy", 1, "Check"),
+	# See overrides/stock_lifo.py.
+	("Item", "valuation_method", "options", "\nFIFO\nLIFO\nMoving Average", "Text"),
+	("Stock Settings", "valuation_method", "options", "FIFO\nLIFO\nMoving Average", "Text"),
+]
+
+# Properties that decide what the table looks like: column length and type, indexes. They
+# are also set BEFORE the migrate, or it would first cut the column or drop the index.
+COLUMNS = [
+	# Subjects longer than the 140 characters of a Data field.
+	("Notification", "subject", "fieldtype", "Small Text", "Select"),
+	("Bank Account", "iban", "length", 31, "Int"),
+	("Item", "disabled", "search_index", 1, "Check"),
+	("Item", "is_fixed_asset", "search_index", 1, "Check"),
+	("Item", "has_variants", "search_index", 1, "Check"),
+	("Item", "is_sales_item", "search_index", 1, "Check"),
+	("Item Price", "uom", "search_index", 1, "Check"),
+	("Item Price", "price_list", "search_index", 1, "Check"),
+	("Item Price", "selling", "search_index", 1, "Check"),
+	("Item Tax", "tax_category", "search_index", 1, "Check"),
+	("Item Tax", "valid_from", "search_index", 1, "Check"),
+]
+
+
+def before_migrate():
+	_set_defaults(COLUMNS)
+
 
 def setup():
 	_add_reconciliation_types()
@@ -265,7 +467,32 @@ def setup():
 		if frappe.db.exists("DocType", doctype) and frappe.get_meta(doctype).has_field(fieldname):
 			make_property_setter(doctype, fieldname, prop, value, prop_type, validate_fields_for_doctype=False)
 
+	_set_defaults(DEFAULTS)
+	_set_defaults(COLUMNS)
+	_create_missing_indexes()
 	_seed_print_prefix()
+
+
+def _set_defaults(rows):
+	for doctype, fieldname, prop, value, prop_type in rows:
+		if not frappe.db.exists("DocType", doctype) or not frappe.get_meta(doctype).has_field(fieldname):
+			continue
+		if frappe.db.exists(
+			"Property Setter", {"doc_type": doctype, "field_name": fieldname, "property": prop}
+		):
+			continue
+		make_property_setter(doctype, fieldname, prop, value, prop_type, validate_fields_for_doctype=False)
+
+
+def _create_missing_indexes():
+	"""A new site has no table change after this step, so the index would wait for one."""
+	for doctype, fieldname, prop, _value, _type in COLUMNS:
+		if prop != "search_index" or not frappe.db.table_exists(doctype):
+			continue
+		field = frappe.get_meta(doctype).get_field(fieldname)
+		if field and field.search_index and not frappe.db.has_index("tab" + doctype, fieldname + "_index"):
+			frappe.db.commit()  # an index change ends the transaction anyway
+			frappe.db.add_index(doctype, [fieldname], fieldname + "_index")
 
 
 def _is_core_field(meta, fieldname):

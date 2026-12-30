@@ -3,6 +3,8 @@
 ERPNext runs them first, on every save, and refuses a row whose batch it is about to
 create itself. Drafts can be saved incomplete.
 """
+import frappe
+
 from erpnext.stock.doctype.stock_entry.stock_entry import StockEntry
 
 
@@ -28,6 +30,13 @@ class IsoftStockEntry(StockEntry):
 	def validate_item(self):
 		if not self._checks_wait:
 			super(IsoftStockEntry, self).validate_item()
+			return
+		# That check also fills in the unit, which is required on a draft too. Entries
+		# made by code (opening stock, batch split) come without one.
+		for row in self.get("items"):
+			if row.item_code and not row.uom:
+				row.uom = row.stock_uom = frappe.get_cached_value("Item", row.item_code, "stock_uom")
+				row.conversion_factor = row.conversion_factor or 1
 
 	def clean_serial_nos(self):
 		if not self._checks_wait:

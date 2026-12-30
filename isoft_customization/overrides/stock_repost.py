@@ -11,10 +11,16 @@ warehouses hits this every time stock moved between them afterwards.
 ERPNext fixed it later ("future dependent voucher not reposted"): a warehouse already
 reposted in this run is queued again from the receiving entry. Same here, once per
 receiving entry so a chain of transfers back and forth always ends.
+
+Second fix, current stock (Bin): on its way ERPNext loads the balance a receiving warehouse
+had BEFORE the transfer, and at the end writes that old balance to the warehouse's Bin.
+Only the warehouse just reposted is written here; the other gets its own turn in the queue.
 """
 from frappe.utils import getdate
 
 from erpnext.stock import stock_ledger
+
+from isoft_customization.patching import wrap
 
 _MARK = "_isoft_dependent_repost"
 
@@ -50,8 +56,18 @@ def update_distinct_item_warehouses(self, dependant_sle):
 	self.new_items_found = True
 
 
+def _update_bin(original, self):
+	loaded = self.data
+	self.data = {self.args.warehouse: loaded[self.args.warehouse]}
+	try:
+		return original(self)
+	finally:
+		self.data = loaded
+
+
 def apply(*args, **kwargs):
 	cls = stock_ledger.update_entries_after
+	wrap(cls, "update_bin", _update_bin)
 	if getattr(cls, _MARK, False):
 		return
 	cls.update_distinct_item_warehouses = update_distinct_item_warehouses
