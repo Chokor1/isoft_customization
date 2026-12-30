@@ -31,7 +31,54 @@ FIELDS = {
 			"insert_after": "pdf_settings",
 		},
 	],
+	"Quotation": [
+		{
+			"fieldname": "additional_item_details",
+			"fieldtype": "Check",
+			"label": "Additional Item Details",
+			"default": "0",
+			"depends_on": "eval:doc.docstatus",
+			"insert_after": "items",
+			"allow_on_submit": 1,
+		},
+		{
+			"fieldname": "items_details",
+			"fieldtype": "Table",
+			"label": "Items Details",
+			"options": "Quotation Additional Item Detail",
+			"depends_on": "eval:doc.additional_item_details",
+			"insert_after": "additional_item_details",
+			"allow_on_submit": 1,
+		},
+	],
+	"Sales Invoice Item": [
+		{
+			"fieldname": "prevdoc_docname",
+			"fieldtype": "Link",
+			"label": "Quotation",
+			"options": "Quotation",
+			"insert_after": "sales_invoice_item",
+		},
+	],
 	"Sales Invoice": [
+		{
+			"fieldname": "additional_item_details",
+			"fieldtype": "Check",
+			"label": "Additional Item Details",
+			"default": "0",
+			"depends_on": "eval:doc.docstatus",
+			"insert_after": "items",
+			"allow_on_submit": 1,
+		},
+		{
+			"fieldname": "items_details",
+			"fieldtype": "Table",
+			"label": "Items Details",
+			"options": "Sales Invoice Additional Item Detail",
+			"depends_on": "eval:doc.additional_item_details",
+			"insert_after": "additional_item_details",
+			"allow_on_submit": 1,
+		},
 		{
 			"fieldname": "is_printed",
 			"fieldtype": "Check",
@@ -180,6 +227,11 @@ FIELDS = {
 # (doctype, fieldname, property, value, property type)
 PROPERTIES = [
 	("Journal Entry", "finance_book", "read_only", 0, "Check"),
+	(
+		"Quotation", "status", "options",
+		"Draft\nOpen\nReplied\nPartially Ordered\nOrdered\nPartially Invoiced\nInvoiced\nLost\nCancelled\nExpired",
+		"Text",
+	),
 	("Journal Entry", "remark", "allow_on_submit", 1, "Check"),
 	# Stops are not required: a trip may carry only extra items.
 	("Delivery Trip", "delivery_stops", "reqd", 0, "Check"),

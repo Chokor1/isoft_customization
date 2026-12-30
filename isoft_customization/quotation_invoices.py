@@ -22,7 +22,7 @@ import json
 import frappe
 from frappe import _
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
-from frappe.utils import cint, fmt_money, get_link_to_form, now
+from frappe.utils import cint, flt, fmt_money, get_link_to_form, now
 
 SETTINGS = "Selling Settings"
 FIELD = "isoft_quotation_invoices"
@@ -127,3 +127,60 @@ def describe(r):
 	return _("{0} ({1}, {2}) from Quotation {3}").format(
 		get_link_to_form("Sales Invoice", r.name), status,
 		fmt_money(r.grand_total, currency=r.currency), get_link_to_form("Quotation", r.quotation))
+
+
+# ---- Create > Sales Invoice on the Quotation ----
+
+
+@frappe.whitelist()
+def make_sales_invoice(source_name, target_doc=None):
+	"""ERPNext's Quotation -> Sales Invoice, plus the link back to the quotation.
+
+	Also answers the old path erpnext.selling.doctype.quotation.quotation.make_sales_invoice
+	(override_whitelisted_methods), which tills and scripts call.
+	"""
+	from erpnext.selling.doctype.quotation.quotation import _make_customer
+	from frappe.model.mapper import get_mapped_doc
+
+	customer = _make_customer(source_name)
+
+	def set_missing_values(source, target):
+		if customer:
+			target.customer = customer.name
+			target.customer_name = customer.customer_name
+		target.run_method("set_missing_values")
+		target.run_method("calculate_taxes_and_totals")
+
+	def update_item(source, target, source_parent):
+		target.cost_center = None
+		target.stock_qty = flt(source.qty) * flt(source.conversion_factor)
+
+	invoice = get_mapped_doc(
+		"Quotation",
+		source_name,
+		{
+			"Quotation": {"doctype": "Sales Invoice", "validation": {"docstatus": ["=", 1]}},
+			"Quotation Item": {
+				"doctype": "Sales Invoice Item",
+				"field_map": {"parent": "prevdoc_docname"},
+				"postprocess": update_item,
+				"condition": lambda row: flt(row.qty) > 0,
+			},
+			"Sales Taxes and Charges": {"doctype": "Sales Taxes and Charges", "add_if_empty": True},
+			"Sales Team": {"doctype": "Sales Team", "add_if_empty": True},
+			"Payment Schedule": {"doctype": "Payment Schedule", "add_if_empty": True},
+		},
+		target_doc,
+		set_missing_values,
+	)
+	invoice.set_onload("ignore_price_list", True)
+	return invoice
+
+
+def update_quotation_status(doc, method=None):
+	"""Sales Invoice on_submit / on_cancel: Partially Invoiced, Invoiced, or back to Open."""
+	for name in {row.get("prevdoc_docname") for row in doc.get("items")} - {None, ""}:
+		quotation = frappe.get_doc("Quotation", name)
+		if quotation.docstatus == 2:
+			frappe.throw(_("Quotation {0} is cancelled").format(name))
+		quotation.set_status(update=True)

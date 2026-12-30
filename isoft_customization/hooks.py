@@ -25,6 +25,10 @@ app_include_js = [
 	# Company-wise naming series: rebuilds the naming_series dropdown from the
 	# Isoft Naming Series Settings map shipped in boot. Inert while disabled.
 	"/assets/isoft_customization/js/company_naming_series.js",
+	# Naming Series Per User: only the user's own series in the dropdown.
+	"/assets/isoft_customization/js/naming_series_per_user.js",
+	# Customer before items on a Quotation.
+	"/assets/isoft_customization/js/party_before_item.js",
 	# Louder navbar bell: gold pulsing halo, ring shake and an unread-count badge
 	# layered over core's tiny red dot. Pairs with css/notification_attention.css.
 	"/assets/isoft_customization/js/notification_attention.js",
@@ -71,8 +75,6 @@ app_include_js = [
 override_whitelisted_methods = {
 	"erpnext.selling.page.point_of_sale.point_of_sale.search_for_serial_or_batch_or_barcode_number":
 		"isoft_customization.barcode_uom.search_for_serial_or_batch_or_barcode_number",
-	# The desk sends is_return as the string "false", which Python treats as true, so
-	# normal invoices got a stray return-account tax row (34542 / 34541). See the file.
 	# Split into an existing batch. See batch_split.py.
 	"erpnext.stock.doctype.batch.batch.split_batch": "isoft_customization.batch_split.split_batch",
 	# Difference Account from the Stock Reconciliation Type.
@@ -81,8 +83,9 @@ override_whitelisted_methods = {
 	# Old address of a function that lived in core. See print_marks.py.
 	"erpnext.accounts.doctype.sales_invoice.sales_invoice.mark_as_printed":
 		"isoft_customization.print_marks.mark_as_printed",
-	"erpnext.stock.get_item_details.get_item_tax_map":
-		"isoft_customization.overrides.item_tax_map.get_item_tax_map",
+	# Invoice made from a quotation keeps the link to it. See quotation_invoices.py.
+	"erpnext.selling.doctype.quotation.quotation.make_sales_invoice":
+		"isoft_customization.quotation_invoices.make_sales_invoice",
 }
 
 app_include_css = [
@@ -121,7 +124,12 @@ scheduler_events = {
 }
 
 # bulk "Stop" action in the Material Request list view
-doctype_list_js = {"Material Request": "public/js/material_request_list.js"}
+doctype_list_js = {
+	"Material Request": "public/js/material_request_list.js",
+	"Quotation": "public/js/quotation_list.js",
+}
+# Sales Invoices made from the quotation, among its connections.
+override_doctype_dashboards = {"Quotation": "isoft_customization.overrides.quotation.get_dashboard_data"}
 
 
 # Payment notifications, moved here from ERPNext core. The DocType and both triggers
@@ -134,6 +142,7 @@ doc_events = {
 	# burning a number. No-op unless Isoft Naming Series Settings is enabled.
 	"*": {
 		"before_naming": "isoft_customization.isoft_customization.doctype.isoft_naming_series_settings.isoft_naming_series_settings.apply_company_naming_series",
+		"validate": "isoft_customization.isoft_customization.doctype.naming_series_per_user.naming_series_per_user.validate_naming_series_for_user",
 	},
 	# First password of a new user: random and shown once, never a fixed one. See new_user.py.
 	"User": {
@@ -334,6 +343,8 @@ override_doctype_class = {
 	"Auto Email Report": "isoft_customization.overrides.auto_email_report.IsoftAutoEmailReport",
 	# Cost-only change of serialized stock, even back-dated. See serial_cost_reconciliation.py.
 	"Stock Reconciliation": "isoft_customization.overrides.stock_reconciliation.IsoftStockReconciliation",
+	# Statuses Partially Invoiced and Invoiced. See overrides/quotation.py.
+	"Quotation": "isoft_customization.overrides.quotation.IsoftQuotation",
 	# Item and serial checks after the batches are made. See overrides/stock_entry.py.
 	"Stock Entry": "isoft_customization.overrides.stock_entry.IsoftStockEntry",
 }
@@ -353,6 +364,9 @@ before_request = [
 	# Stock repost backport: later transfers into an already-reposted warehouse. See overrides/stock_repost.py.
 	"isoft_customization.overrides.stock_repost.apply",
 	"isoft_customization.return_warehouses.apply",
+	# Prices, serials and quantities on returns. See sales_return_rules.py.
+	"isoft_customization.sales_return_rules.apply",
+	"isoft_customization.credit_limit.apply",
 ]
 before_job = [
 	"isoft_customization.overrides.stock_analytics.apply",
@@ -361,6 +375,9 @@ before_job = [
 	"isoft_customization.invoice_reservation.apply",
 	"isoft_customization.overrides.stock_repost.apply",
 	"isoft_customization.return_warehouses.apply",
+	# Prices, serials and quantities on returns. See sales_return_rules.py.
+	"isoft_customization.sales_return_rules.apply",
+	"isoft_customization.credit_limit.apply",
 ]
 
 
@@ -374,6 +391,7 @@ boot_session = [
 	# ISOFT logo where ERPNext's would show. See branding.py.
 	"isoft_customization.branding.boot_session",
 	"isoft_customization.return_warehouses.boot_session",
+	"isoft_customization.isoft_customization.doctype.naming_series_per_user.naming_series_per_user.boot_session",
 ]
 
 
@@ -484,3 +502,17 @@ for _doctype in ("Sales Invoice", "Sales Order"):
 _append_doc_event("Stock Settings", "on_update", "isoft_customization.material_request_items.apply_switch")
 _append_doc_event("Material Request", "before_update_after_submit", "isoft_customization.material_request_items.before_update_after_submit")
 _append_doc_event("Material Request", "on_update_after_submit", "isoft_customization.material_request_items.on_update_after_submit")
+
+# Sales Invoice: credit limit (tills too) and serial count on save, quotation status.
+_append_doc_event("Sales Invoice", "before_save", "isoft_customization.credit_limit.before_save")
+_append_doc_event("Sales Invoice", "before_save", "isoft_customization.serial_count.before_save")
+_append_doc_event("Sales Invoice", "on_submit", "isoft_customization.quotation_invoices.update_quotation_status")
+_append_doc_event("Sales Invoice", "on_cancel", "isoft_customization.quotation_invoices.update_quotation_status")
+
+for _doctype, _js in (
+	("Quotation", "public/js/quotation_invoicing.js"),
+	# Free description lines after an item.
+	("Quotation", "public/js/extra_description_lines.js"),
+	("Sales Invoice", "public/js/extra_description_lines.js"),
+):
+	doctype_js[_doctype].append(_js)
